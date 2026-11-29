@@ -39,81 +39,11 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      # The release: the tag `vX.Y.Z` pushed, or the newest on a run by hand on `main`, which publishes it if its tag's
-      # run did not and otherwise rebuilds it in place. It publishes `X.Y.Z`, `X.Y` and `latest`, and its
-      # `docker/compose.yaml` has to name `X.Y`; any other ref is refused. The packaging is one commit of `main` for the
-      # whole run.
       - name: Resolve the release
         id: release
-        env:
-          EVENT: ${{ github.event_name }}
-          REF_TYPE: ${{ github.ref_type }}
-          # Through env: a ${{ }} inside the run block is substituted as text, and git allows shell metacharacters in a
-          # tag name.
-          REF_NAME: ${{ github.ref_name }}
-          REPOSITORY: ${{ github.repository }}
-        run: |
-          release='^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$'
-          newest=$(git tag --list 'v*' --sort=-version:refname | grep -E -m1 "$release") || {
-            echo "refusing to publish: no release tag vMAJOR.MINOR.PATCH" >&2
-            exit 1
-          }
-          if [ "$EVENT" = workflow_dispatch ]; then
-            if [ "$REF_TYPE" != branch ] || [ "$REF_NAME" != main ]; then
-              echo "refusing to run on the $REF_TYPE $REF_NAME: a run by hand is on main, whose packaging it takes" >&2
-              exit 1
-            fi
-            tag=$newest
-            packaging=$GITHUB_SHA
-          else
-            tag=$REF_NAME
-            if ! [[ $tag =~ $release ]]; then
-              echo "refusing to publish tag '$tag': not vMAJOR.MINOR.PATCH" >&2
-              exit 1
-            fi
-            if [ "$tag" != "$newest" ]; then
-              echo "refusing to publish tag $tag: only the latest release, $newest, is maintained" >&2
-              exit 1
-            fi
-            packaging=$(git rev-parse origin/main)
-          fi
-          if ! git merge-base --is-ancestor "refs/tags/$tag" "$packaging"; then
-            echo "refusing to publish tag $tag: main does not have its commit; push main, then run this by hand" >&2
-            exit 1
-          fi
-          # The provenance names the run's commit: on a push, the tag's, which has to be the packaging's.
-          if [ "$EVENT" = push ] && [ "$(git rev-parse "refs/tags/$tag^{commit}")" != "$packaging" ]; then
-            echo "refusing to publish tag $tag: main has moved past its commit; run this by hand on main" >&2
-            exit 1
-          fi
-          if [ "$(git cat-file -t "refs/tags/$tag")" != tag ]; then
-            echo "refusing to publish tag $tag: not annotated; its message is the release's title and notes" >&2
-            exit 1
-          fi
-          version=${tag#v}
-          minor=${version%.*}
-          named=$(git show "refs/tags/$tag:docker/compose.yaml" | sed -n 's|^ *image: javierbeaumont/izartu:||p')
-          if [ "$named" != "$minor" ]; then
-            echo "$tag's docker/compose.yaml names the image $named, not $minor" >&2
-            exit 1
-          fi
-          if docker buildx imagetools inspect "ghcr.io/$REPOSITORY:$version" > /dev/null 2> "$RUNNER_TEMP/error"; then
-            published=true
-          elif grep -qF "ghcr.io/$REPOSITORY:$version: not found" "$RUNNER_TEMP/error"; then
-            published=false
-          else
-            cat "$RUNNER_TEMP/error" >&2
-            exit 1
-          fi
-          {
-            echo "commit=$(git rev-parse "refs/tags/$tag^{commit}")"
-            echo "packaging=$packaging"
-            echo "published=$published"
-            echo "tag=$tag"
-            echo "tags=$version $minor latest"
-            echo "version=$version"
-          } >> "$GITHUB_OUTPUT"
-          echo "$tag's code with the packaging of main at $packaging" >> "$GITHUB_STEP_SUMMARY"
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: await require('./.github/scripts/resolve-release.js')({ context, core, exec })
 
   build:
     name: Build / ${{ matrix.arch }}
@@ -140,6 +70,14 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
           ref: ${{ needs.version.outputs.packaging }}
+
+      - name: Log in to Docker Hub
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        env:
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_PULL_TOKEN }}
+          DOCKERHUB_USERNAME: ${{ github.repository_owner }}
+        with:
+          script: await require('./.github/scripts/docker-hub-login.js')({ core, exec })
 
       # What a release download carries, and its commit's time, which caps the image's file times.
       - name: Extract the release archive
@@ -239,36 +177,12 @@ jobs:
           target: release
 
       - name: Check that the pushed image has the tested one's layers
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         env:
-          DIGEST: ${{ steps.push.outputs.digest }}
-          REPOSITORY: ${{ github.repository }}
-        run: |
-          if ! make check-pushed IMAGE=izartu-e2e PUSHED="ghcr.io/$REPOSITORY@$DIGEST"; then
-            echo "ghcr.io/$REPOSITORY@$DIGEST stays, untagged, until deleted by hand" >&2
-            exit 1
-          fi
-
-      # buildx's attestations are unsigned: each platform's SBOM is signed with Sigstore, on its image as the index
-      # lists it.
-      - name: Extract the SBOM
-        id: sbom
-        env:
-          DIGEST: ${{ steps.push.outputs.digest }}
-          REPOSITORY: ${{ github.repository }}
-        run: |
-          docker buildx imagetools inspect "ghcr.io/$REPOSITORY@$DIGEST" --format '{{json .SBOM.SPDX}}' \
-            > "$RUNNER_TEMP/sbom.spdx.json"
-          docker buildx imagetools inspect "ghcr.io/$REPOSITORY@$DIGEST" --format '{{json .Manifest}}' \
-            | jq -r '.manifests[] | select(.platform.os != "unknown") | "digest=" + .digest' >> "$GITHUB_OUTPUT"
-
-      # Kept in GitHub's attestation store only: GHCR would store it under a tag `sha256-<digest>`, which its package
-      # page then shows as the latest version.
-      - name: Sign the SBOM for GHCR
-        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+          IMAGE: izartu-e2e
+          PUSHED: ghcr.io/${{ github.repository }}@${{ steps.push.outputs.digest }}
         with:
-          sbom-path: ${{ runner.temp }}/sbom.spdx.json
-          subject-digest: ${{ steps.sbom.outputs.digest }}
-          subject-name: ghcr.io/${{ github.repository }}
+          script: await require('./.github/scripts/check-pushed.js')({ exec })
 
       - name: Record the digest
         env:
@@ -276,6 +190,23 @@ jobs:
         run: |
           mkdir "$RUNNER_TEMP/digests"
           touch "$RUNNER_TEMP/digests/${DIGEST#sha256:}"
+
+      - name: Extract the SBOM
+        id: sbom
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        env:
+          DIGESTS: ${{ runner.temp }}/digests
+        with:
+          script: await require('./.github/scripts/sboms.js')({ context, core, exec })
+
+      # Signed with Sigstore, on the platform's image as the index lists it. Kept in GitHub's attestation store only:
+      # GHCR would store it under a tag `sha256-<digest>`, which its package page then shows as the latest version.
+      - name: Sign the SBOM for GHCR
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          sbom-path: ${{ runner.temp }}/sbom-${{ matrix.arch }}.spdx.json
+          subject-digest: ${{ steps.sbom.outputs[matrix.arch] }}
+          subject-name: ghcr.io/${{ github.repository }}
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -301,6 +232,12 @@ jobs:
       id-token: write
       packages: write
     steps:
+      - name: Check out the scripts
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/scripts
+
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           merge-multiple: true
@@ -323,63 +260,23 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
 
-      # A re-run of one platform's build after the other's digest artifact expired would publish the image without that
-      # platform. The platforms are the build job's matrix.
-      - name: Check that every platform has a digest
-        env:
-          REPOSITORY: ${{ github.repository }}
-        run: |
-          shopt -s nullglob
-          digests=("$RUNNER_TEMP"/digests/*)
-          for digest in "${digests[@]##*/}"; do
-            docker buildx imagetools inspect "ghcr.io/$REPOSITORY@sha256:$digest" --format '{{json .Manifest}}' \
-              | jq -r '.manifests[] | select(.platform.os != "unknown") | .platform.architecture'
-          done | sort > "$RUNNER_TEMP/platforms"
-          if ! printf '%s\n' amd64 arm64 | cmp -s - "$RUNNER_TEMP/platforms"; then
-            echo "the digests are for '$(paste -sd ' ' "$RUNNER_TEMP/platforms")', not amd64 and arm64 once each" >&2
-            exit 1
-          fi
-
-      # Docker Hub gets a copy of GHCR's.
       - name: Tag the image
         id: index
-        working-directory: ${{ runner.temp }}/digests
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         env:
-          REPOSITORY: ${{ github.repository }}
+          DIGESTS: ${{ runner.temp }}/digests
           TAGS: ${{ needs.version.outputs.tags }}
-        run: |
-          read -ra tags <<< "$TAGS"
-          # GHCR reads a multi-platform image's description from the index, not from its labels.
-          args=(
-            --annotation "index:org.opencontainers.image.description=$DESCRIPTION"
-            --annotation "index:org.opencontainers.image.licenses=$LICENSES"
-          )
-          for tag in "${tags[@]}"; do
-            args+=(--tag "docker.io/$REPOSITORY:$tag" --tag "ghcr.io/$REPOSITORY:$tag")
-          done
-          for digest in *; do
-            args+=("ghcr.io/$REPOSITORY@sha256:$digest")
-          done
-          docker buildx imagetools create "${args[@]}"
-          docker buildx imagetools inspect "ghcr.io/$REPOSITORY:${tags[0]}" --format '{{json .Manifest}}' \
-            | jq -r '"digest=" + .digest' >> "$GITHUB_OUTPUT"
+        with:
+          script: await require('./.github/scripts/tag-image.js')({ context, core, exec })
 
       # Each platform's SBOM, signed on Docker Hub once the copy has its image; for GHCR, by its build.
       - name: Extract the SBOMs
         id: sbom
-        working-directory: ${{ runner.temp }}/digests
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         env:
-          REPOSITORY: ${{ github.repository }}
-        run: |
-          for digest in *; do
-            index="ghcr.io/$REPOSITORY@sha256:$digest"
-            image=$(docker buildx imagetools inspect "$index" --format '{{json .Manifest}}' \
-              | jq -c '.manifests[] | select(.platform.os != "unknown")')
-            arch=$(jq -r .platform.architecture <<< "$image")
-            docker buildx imagetools inspect "$index" --format '{{json .SBOM.SPDX}}' \
-              > "$RUNNER_TEMP/sbom-$arch.spdx.json"
-            echo "$arch=$(jq -r .digest <<< "$image")" >> "$GITHUB_OUTPUT"
-          done
+          DIGESTS: ${{ runner.temp }}/digests
+        with:
+          script: await require('./.github/scripts/sboms.js')({ context, core, exec })
 
       - name: Sign the amd64 SBOM on Docker Hub
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
@@ -412,16 +309,21 @@ jobs:
           subject-digest: ${{ steps.index.outputs.digest }}
           subject-name: ghcr.io/${{ github.repository }}
 
-  # The per-platform indexes, unreferenced once the tagged index lists their images. Deleted by digest: those images are
-  # untagged versions too.
   clean-up:
     name: Clean up
     needs: publish
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
+      contents: read
       packages: write
     steps:
+      - name: Check out the scripts
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/scripts
+
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           merge-multiple: true
@@ -429,19 +331,11 @@ jobs:
           pattern: digest-*
 
       - name: Delete the per-platform indexes from GHCR
-        working-directory: ${{ runner.temp }}/digests
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          versions="/users/$GITHUB_REPOSITORY_OWNER/packages/container/${GITHUB_REPOSITORY#*/}/versions"
-          for digest in *; do
-            id=$(gh api --paginate "$versions" | jq -r --arg name "sha256:$digest" '.[] | select(.name == $name) | .id')
-            if [ -z "$id" ]; then
-              echo "GHCR has no version sha256:$digest" >&2
-              exit 1
-            fi
-            gh api --method DELETE "$versions/$id"
-          done
+          DIGESTS: ${{ runner.temp }}/digests
+        with:
+          script: await require('./.github/scripts/delete-platform-indexes.js')({ github, context, core })
 
   # The GitHub Release, unless it exists: a rebuild republishes only the image.
   release:
@@ -456,62 +350,57 @@ jobs:
       contents: write
       id-token: write
     steps:
+      - name: Check out the scripts
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/scripts
+
       - name: Look for the release
         id: existing
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ needs.version.outputs.tag }}
-        run: |
-          if draft=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft \
-            2> "$RUNNER_TEMP/error"); then
-            if [ "$draft" = true ]; then
-              echo "$TAG's release is a draft, left by a run that did not finish: delete it, then run this again" >&2
-              exit 1
-            fi
-            echo "exists=true" >> "$GITHUB_OUTPUT"
-          elif grep -q 'release not found' "$RUNNER_TEMP/error"; then
-            echo "exists=false" >> "$GITHUB_OUTPUT"
-          else
-            cat "$RUNNER_TEMP/error" >&2
-            exit 1
-          fi
+        with:
+          script: return await require('./.github/scripts/github-release.js').published({ github, context, core })
 
       # The tag, with the whole history and every tag: `VERSION` names the tag, and the release's title and notes are
       # its message.
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        if: steps.existing.outputs.exists == 'false'
+      - name: Check out the release
+        if: steps.existing.outputs.result == 'false'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          path: release
           persist-credentials: false
           ref: refs/tags/${{ needs.version.outputs.tag }}
 
       # The deployable tree with `VERSION` stamped, archived here: GitHub's own source archives are not guaranteed to
       # stay byte-identical. And the Compose file the README installs with.
       - name: Stage the release's files
-        if: steps.existing.outputs.exists == 'false'
+        if: steps.existing.outputs.result == 'false'
         env:
           RELEASE_VERSION: ${{ needs.version.outputs.version }}
         run: |
-          mkdir dist
-          git archive --format=tar.gz --prefix="izartu-$RELEASE_VERSION/" \
-            --output="dist/izartu-$RELEASE_VERSION.tar.gz" HEAD
-          cp docker/compose.yaml dist/
-          cd dist
+          mkdir "$RUNNER_TEMP/dist"
+          git -C release archive --format=tar.gz --prefix="izartu-$RELEASE_VERSION/" \
+            --output="$RUNNER_TEMP/dist/izartu-$RELEASE_VERSION.tar.gz" HEAD
+          cp release/docker/compose.yaml "$RUNNER_TEMP/dist/"
+          cd "$RUNNER_TEMP/dist"
           sha256sum -- * > checksums.txt
 
       - name: Sign their provenance
-        if: steps.existing.outputs.exists == 'false'
+        if: steps.existing.outputs.result == 'false'
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
-          subject-checksums: dist/checksums.txt
+          subject-checksums: ${{ runner.temp }}/dist/checksums.txt
 
-      # Its title is the tag's subject, and its notes the rest of the tag's message, without the signature.
       - name: Create the release
-        if: steps.existing.outputs.exists == 'false'
+        if: steps.existing.outputs.result == 'false'
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TAG_NAME: ${{ needs.version.outputs.tag }}
-        run: |
-          gh release create "$TAG_NAME" --verify-tag \
-            --title "$(git tag --list --format='%(contents:subject)' "$TAG_NAME")" \
-            --notes "$(git tag --list --format='%(contents:body)' "$TAG_NAME")" dist/*
+          DIST: ${{ runner.temp }}/dist
+          RELEASE: ${{ github.workspace }}/release
+          TAG: ${{ needs.version.outputs.tag }}
+        with:
+          script: await require('./.github/scripts/github-release.js').create({ github, context, exec })

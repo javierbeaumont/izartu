@@ -59,8 +59,7 @@ The hooks ([`.pre-commit-config.yaml`](.pre-commit-config.yaml)) check:
   filesystem), against the test databases `izartu_test` and `izartu_migration_test`, never real data. Docker creates
   both, with [`docker/create-test-db.sh`](docker/create-test-db.sh), on the first start of a new database volume; a
   volume older than one of them needs `docker compose down -v` once, which also deletes the development database.
-  `make test-integration` migrates `izartu_test` first. This tier also runs `docker/check-pushed.sh`, against a fake of
-  docker.
+  `make test-integration` migrates `izartu_test` first.
 * **E2E** ([`tests/E2E/`](tests/E2E/)): [`smoke.sh`](tests/E2E/smoke.sh), a shell script with curl, drives the running
   app over HTTP, for what only real HTTP shows: the home page up, a login keeping its session across requests, and a tag
   URL with an encoded slash reaching the app. It runs the published image, built from the tracked files as they are (or

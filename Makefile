@@ -38,7 +38,7 @@ TOOL := $(RUN) --no-deps test
 PRE_COMMIT := uv run --locked --project .github/pre-commit pre-commit
 
 .PHONY: help up down build versions deps deps-update test test-unit test-integration test-e2e style fmt analyse \
-	check-require check-extensions check-layers check-rebuild upgradable check-pushed validate audit audit-fix check user \
+	check-require check-extensions check-layers check-rebuild upgradable validate audit audit-fix check user \
 	hooks lint check-secrets pre-commit-sync pre-commit-lock
 
 help: ## list the targets
@@ -117,10 +117,6 @@ check-rebuild: ## check that a rebuild of a release (IMAGE) has the code of its 
 upgradable: ## list the packages Alpine has fixed since the image (IMAGE) was built
 	@docker run --rm --user root $(or $(IMAGE),$(error IMAGE is required)) \
 		sh -c 'apk update --quiet && apk list --upgradable'
-
-# Not in `check`: it reads a registry.
-check-pushed: ## check that a pushed platform image (PUSHED) has the layers of a local one (IMAGE)
-	docker/check-pushed.sh "$(IMAGE)" "$(PUSHED)"
 
 validate: ## check composer.json against the lock file
 	$(TOOL) composer validate --strict
