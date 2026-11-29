@@ -18,12 +18,12 @@
 //  along with izartu. If not, see <https://www.gnu.org/licenses/>.
 
 // Tags on Docker Hub and GHCR, as each of TAGS, the image made of the per-platform indexes whose digests name the files
-// in DIGESTS, with the index annotated with DESCRIPTION and LICENSES. Docker Hub gets a copy of GHCR's.
+// in DIGESTS, with the index annotated with the image's description and licenses. Docker Hub gets a copy of GHCR's.
 const { readdirSync } = require('node:fs');
 const { inspect, platformImages } = require('./commands.js');
 
 module.exports = async ({ context, core, exec }) => {
-    const { DESCRIPTION, DIGESTS, LICENSES, TAGS } = process.env;
+    const { DIGESTS, TAGS } = process.env;
     const repository = `${context.repo.owner}/${context.repo.repo}`;
     const indexes = readdirSync(DIGESTS).sort().map((digest) => `ghcr.io/${repository}@sha256:${digest}`);
 
@@ -38,16 +38,27 @@ module.exports = async ({ context, core, exec }) => {
         throw new Error(`the digests are for '${platforms.join(' ')}', not amd64 and arm64 once each`);
     }
 
+    // GHCR reads a multi-platform image's description from its index's annotations only. The labels are the same on
+    // every platform.
+    const labels = (await inspect(exec, indexes[0], 'Image'))?.config?.Labels ?? {};
+    const annotations = [];
+
+    for (const name of ['description', 'licenses']) {
+        const label = `org.opencontainers.image.${name}`;
+
+        if (!labels[label]) {
+            throw new Error(`${indexes[0]} has no label ${label}`);
+        }
+
+        annotations.push('--annotation', `index:${label}=${labels[label]}`);
+    }
+
     const tags = TAGS.split(' ');
     await exec.exec('docker', [
         'buildx',
         'imagetools',
         'create',
-        // GHCR reads a multi-platform image's description from its index's annotations only.
-        '--annotation',
-        `index:org.opencontainers.image.description=${DESCRIPTION}`,
-        '--annotation',
-        `index:org.opencontainers.image.licenses=${LICENSES}`,
+        ...annotations,
         ...tags.flatMap((tag) => ['--tag', `docker.io/${repository}:${tag}`, '--tag', `ghcr.io/${repository}:${tag}`]),
         ...indexes,
     ]);

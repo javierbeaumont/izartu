@@ -13,11 +13,6 @@ permissions:
 concurrency:
   group: ${{ github.workflow }}
 
-# Shown on GHCR's package page.
-env:
-  DESCRIPTION: 'Self-hosted bookmark manager based on tags: nginx and PHP-FPM on Alpine, with MySQL alongside.'
-  LICENSES: AGPL-3.0-or-later
-
 # A release's code, from its tag, with `main`'s packaging: the Dockerfile, `docker/` and the Makefile. Built and tested
 # natively on each platform, pushed to GHCR by digest, and tagged on both registries only when every platform passed.
 jobs:
@@ -96,8 +91,6 @@ jobs:
           build-contexts: source=${{ runner.temp }}/source
           context: .
           labels: &labels |
-            org.opencontainers.image.description=${{ env.DESCRIPTION }}
-            org.opencontainers.image.licenses=${{ env.LICENSES }}
             org.opencontainers.image.revision=${{ needs.version.outputs.commit }}
             org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
             org.opencontainers.image.version=${{ needs.version.outputs.version }}
