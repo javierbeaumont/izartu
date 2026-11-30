@@ -1,0 +1,185 @@
+name: Image build
+
+on:
+  workflow_call:
+    inputs:
+      commit:
+        description: The release's commit
+        required: true
+        type: string
+      packaging:
+        description: The commit of `main` whose packaging builds the image
+        required: true
+        type: string
+      published:
+        description: Whether the version is published, so this build rebuilds it
+        required: true
+        type: boolean
+      tag:
+        description: The release's tag, vX.Y.Z
+        required: true
+        type: string
+      version:
+        description: The release's version, X.Y.Z
+        required: true
+        type: string
+    secrets:
+      DOCKERHUB_PULL_TOKEN:
+        required: false
+
+permissions:
+  contents: read
+
+# Built and tested natively on each platform, then pushed to GHCR by digest, the digest kept as an artifact.
+jobs:
+  build:
+    name: ${{ matrix.arch }}
+    runs-on: ubuntu-${{ matrix.ubuntu }}${{ matrix.arch == 'arm64' && '-arm' || '' }}
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      matrix:
+        arch:
+          - amd64
+          - arm64
+        # One Ubuntu for both platforms: arm64 has no `-latest` label to follow.
+        ubuntu:
+          - '26.04'
+    steps:
+      # With every tag, the release's among them.
+      - name: Check out the packaging
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+          ref: ${{ inputs.packaging }}
+
+      - name: Log in to Docker Hub
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        env:
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_PULL_TOKEN }}
+          DOCKERHUB_USERNAME: ${{ github.repository_owner }}
+        with:
+          script: await require('./.github/scripts/docker-hub-login.js')({ core, exec })
+
+      # What a release download carries, and its commit's time, which caps the image's file times.
+      - name: Extract the release archive
+        env:
+          TAG: ${{ inputs.tag }}
+        run: |
+          mkdir "$RUNNER_TEMP/source"
+          git archive "refs/tags/$TAG" | tar -x -C "$RUNNER_TEMP/source"
+          echo "SOURCE_DATE_EPOCH=$(git log -1 --format=%ct "refs/tags/$TAG")" >> "$GITHUB_ENV"
+
+      - name: Set up Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Build the image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          build-contexts: source=${{ runner.temp }}/source
+          context: .
+          labels: &labels |
+            org.opencontainers.image.revision=${{ inputs.commit }}
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.version=${{ inputs.version }}
+            org.izartu.packaging=${{ inputs.packaging }}
+          outputs: type=docker,rewrite-timestamp=true
+          tags: izartu-e2e
+          target: release
+
+      # The code's own VERSION: the image has to carry the release's archive.
+      - name: Check the image's release
+        env:
+          COMMIT: ${{ inputs.commit }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          printf 'describe: %s\ncommit: %s\n' "$TAG" "$COMMIT" > "$RUNNER_TEMP/expected"
+          docker run --rm --entrypoint cat izartu-e2e /var/www/izartu/VERSION | grep -v '^#' \
+            | diff "$RUNNER_TEMP/expected" -
+
+      # Every extension the release's composer.json requires, and maybe more that `main`'s code requires.
+      - name: Check the image's extensions
+        env:
+          CODE_TAG: ${{ inputs.tag }}
+          IMAGE: izartu-e2e
+        run: make check-extensions
+
+      - name: Check that two builds make the same system layers
+        run: make check-layers
+
+      # So a rebuild for Alpine's fixes that does not get them fails.
+      - name: Check that the image has every fix Alpine published
+        env:
+          IMAGE: izartu-e2e
+        run: |
+          make upgradable > "$RUNNER_TEMP/upgradable"
+          if [ -s "$RUNNER_TEMP/upgradable" ]; then
+            echo "Alpine has newer versions of these packages:" >&2
+            cat "$RUNNER_TEMP/upgradable" >&2
+            exit 1
+          fi
+
+      # A rebuild in place, by hand or for Alpine's fixes.
+      - name: Check the rebuild against the published image
+        if: inputs.published
+        env:
+          IMAGE: izartu-e2e
+          PUBLISHED: ghcr.io/${{ github.repository }}:${{ inputs.version }}
+        run: make check-rebuild
+
+      # The release's own test and Compose file.
+      - name: Run the end-to-end test
+        env:
+          IMAGE: izartu-e2e
+          TAG: ${{ inputs.tag }}
+        run: |
+          git worktree add --detach "$RUNNER_TEMP/release" "refs/tags/$TAG"
+          "$RUNNER_TEMP/release/tests/E2E/run.sh"
+
+      # Only now, so the tests run without the push token on the runner.
+      - name: Log in to GHCR
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          password: ${{ secrets.GITHUB_TOKEN }}
+          registry: ghcr.io
+          username: ${{ github.actor }}
+
+      # The same build, from the cache: the image just tested.
+      - name: Push the image by digest
+        id: push
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          build-contexts: source=${{ runner.temp }}/source
+          context: .
+          labels: *labels
+          outputs: type=image,name=ghcr.io/${{ github.repository }},push-by-digest=true,push=true,rewrite-timestamp=true
+          provenance: mode=max
+          sbom: true
+          target: release
+
+      - name: Check that the pushed image has the tested one's layers
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        env:
+          IMAGE: izartu-e2e
+          PUSHED: ghcr.io/${{ github.repository }}@${{ steps.push.outputs.digest }}
+        with:
+          script: await require('./.github/scripts/check-pushed.js')({ exec })
+
+      - name: Record the digest
+        env:
+          DIGEST: ${{ steps.push.outputs.digest }}
+        run: |
+          mkdir "$RUNNER_TEMP/digests"
+          touch "$RUNNER_TEMP/digests/${DIGEST#sha256:}"
+
+      - name: Upload the digest
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          if-no-files-found: error
+          name: digest-${{ matrix.arch }}
+          path: ${{ runner.temp }}/digests/*
+          # So a later re-run publishes only images built again, with current packages.
+          retention-days: 1

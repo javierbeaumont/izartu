@@ -1,0 +1,82 @@
+name: Image release
+
+on:
+  workflow_call:
+    inputs:
+      tag:
+        description: The release's tag, vX.Y.Z
+        required: true
+        type: string
+      version:
+        description: The release's version, X.Y.Z
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+# The GitHub Release, unless it exists: a rebuild republishes only the image.
+jobs:
+  create:
+    name: Create
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      attestations: write
+      contents: write
+      id-token: write
+    steps:
+      - name: Check out the scripts
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/scripts
+
+      - name: Look for the release
+        id: existing
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        env:
+          TAG: ${{ inputs.tag }}
+        with:
+          script: return await require('./.github/scripts/github-release.js').published({ github, context, core })
+
+      # The tag, with the whole history and every tag: `VERSION` names the tag, and the release's title and notes are
+      # its message.
+      - name: Check out the release
+        if: steps.existing.outputs.result == 'false'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          path: release
+          persist-credentials: false
+          ref: refs/tags/${{ inputs.tag }}
+
+      # The deployable tree with `VERSION` stamped, archived here: GitHub's own source archives are not guaranteed to
+      # stay byte-identical. And the Compose file the README installs with.
+      - name: Stage the release's files
+        if: steps.existing.outputs.result == 'false'
+        env:
+          RELEASE_VERSION: ${{ inputs.version }}
+        run: |
+          mkdir "$RUNNER_TEMP/dist"
+          git -C release archive --format=tar.gz --prefix="izartu-$RELEASE_VERSION/" \
+            --output="$RUNNER_TEMP/dist/izartu-$RELEASE_VERSION.tar.gz" HEAD
+          cp release/docker/compose.yaml "$RUNNER_TEMP/dist/"
+          cd "$RUNNER_TEMP/dist"
+          sha256sum -- * > checksums.txt
+
+      - name: Sign their provenance
+        if: steps.existing.outputs.result == 'false'
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-checksums: ${{ runner.temp }}/dist/checksums.txt
+
+      - name: Create the release
+        if: steps.existing.outputs.result == 'false'
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        env:
+          DIST: ${{ runner.temp }}/dist
+          RELEASE: ${{ github.workspace }}/release
+          TAG: ${{ inputs.tag }}
+        with:
+          script: await require('./.github/scripts/github-release.js').create({ github, context, exec })

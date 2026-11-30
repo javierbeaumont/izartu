@@ -26,6 +26,7 @@ const { inspect, platformImages } = require('./commands.js');
 module.exports = async ({ context, core, exec }) => {
     const { DIGESTS, RUNNER_TEMP } = process.env;
     const repository = `${context.repo.owner}/${context.repo.repo}`;
+    const architectures = [];
 
     for (const digest of readdirSync(DIGESTS)) {
         const index = `ghcr.io/${repository}@sha256:${digest}`;
@@ -40,5 +41,12 @@ module.exports = async ({ context, core, exec }) => {
 
         writeFileSync(`${RUNNER_TEMP}/sbom-${platform.architecture}.spdx.json`, JSON.stringify(sbom));
         core.setOutput(platform.architecture, image);
+        architectures.push(platform.architecture);
+    }
+
+    // A re-run of one platform's build after the other's digest artifact expired would publish the image without that
+    // platform.
+    if (architectures.sort().join(' ') !== 'amd64 arm64') {
+        throw new Error(`the digests are for '${architectures.join(' ')}', not amd64 and arm64 once each`);
     }
 };
