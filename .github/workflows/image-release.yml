@@ -55,15 +55,13 @@ jobs:
       # stay byte-identical. And the Compose file the README installs with.
       - name: Stage the release's files
         if: steps.existing.outputs.result == 'false'
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         env:
-          RELEASE_VERSION: ${{ inputs.version }}
-        run: |
-          mkdir "$RUNNER_TEMP/dist"
-          git -C release archive --format=tar.gz --prefix="izartu-$RELEASE_VERSION/" \
-            --output="$RUNNER_TEMP/dist/izartu-$RELEASE_VERSION.tar.gz" HEAD
-          cp release/docker/compose.yaml "$RUNNER_TEMP/dist/"
-          cd "$RUNNER_TEMP/dist"
-          sha256sum -- * > checksums.txt
+          DIST: ${{ runner.temp }}/dist
+          RELEASE: ${{ github.workspace }}/release
+          VERSION: ${{ inputs.version }}
+        with:
+          script: await require('./.github/scripts/github-release.js').stage({ exec })
 
       - name: Sign their provenance
         if: steps.existing.outputs.result == 'false'

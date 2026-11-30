@@ -17,8 +17,9 @@
 //  You should have received a copy of the GNU Affero General Public License
 //  along with izartu. If not, see <https://www.gnu.org/licenses/>.
 
-// The GitHub Release of TAG, with the files in DIST.
-const { readdirSync, readFileSync } = require('node:fs');
+// The GitHub Release of TAG, with its files staged in DIST.
+const { createHash } = require('node:crypto');
+const { copyFileSync, mkdirSync, readdirSync, readFileSync, writeFileSync } = require('node:fs');
 const { capture } = require('./commands.js');
 
 // Whether TAG's release is published, after deleting the draft a run that did not finish left. Only `create` makes
@@ -37,6 +38,30 @@ async function published({ github, context, core }) {
     }
 
     return release !== undefined;
+}
+
+// Stages in DIST the release's files: the source archive of the checkout in RELEASE, its Compose file, and their
+// SHA-256 checksums in `sha256sum`'s format.
+async function stage({ exec }) {
+    const { DIST: dist, RELEASE: checkout, VERSION: version } = process.env;
+    const prefix = `izartu-${version}`;
+
+    mkdirSync(dist);
+    await exec.exec('git', [
+        '-C',
+        checkout,
+        'archive',
+        '--format=tar.gz',
+        `--prefix=${prefix}/`,
+        `--output=${dist}/${prefix}.tar.gz`,
+        'HEAD',
+    ]);
+    copyFileSync(`${checkout}/docker/compose.yaml`, `${dist}/compose.yaml`);
+
+    const checksums = readdirSync(dist)
+        .sort()
+        .map((name) => `${createHash('sha256').update(readFileSync(`${dist}/${name}`)).digest('hex')}  ${name}\n`);
+    writeFileSync(`${dist}/checksums.txt`, checksums.join(''));
 }
 
 // Creates TAG's release as a draft, uploads the files, then publishes it. Its title is the tag's subject, and its notes
@@ -72,4 +97,4 @@ async function create({ github, context, exec }) {
     await github.rest.repos.updateRelease({ ...context.repo, release_id: release.id, draft: false });
 }
 
-module.exports = { create, published };
+module.exports = { create, published, stage };
