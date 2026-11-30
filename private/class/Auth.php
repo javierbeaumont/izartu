@@ -2,7 +2,7 @@
 
 //  izartu: web bookmark manager based on tags
 //
-//  Copyright (C) 2011-2026 Javier Beaumont <javierbeaumont@users.noreply.github.com>
+//  Copyright (C) 2011-2026 Javier Beaumont <noreply@javier.beaumont.eus>
 //
 //  This file is part of izartu.
 //

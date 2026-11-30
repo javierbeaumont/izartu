@@ -94,6 +94,22 @@ repos:
           - --comment-style=//
           - --detect-license-in-X-top-lines=25
           - --no-extra-eol
+      - id: insert-license
+        name: Insert license in shell scripts and the Makefile
+        files: (\.sh|^Makefile)$
+        args:
+          - --license-filepath=scripts/license-header.txt
+          - --comment-style=#
+          - --detect-license-in-X-top-lines=25
+          - --no-extra-eol
+      - id: insert-license
+        name: Insert license in CSS
+        files: \.css$
+        args:
+          - --license-filepath=scripts/license-header.txt
+          - --comment-style=/*| *| */
+          - --detect-license-in-X-top-lines=25
+          - --no-extra-eol
   - repo: https://github.com/pre-commit/mirrors-eslint
     rev: v10.15.0
     hooks:
