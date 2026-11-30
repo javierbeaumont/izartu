@@ -30,7 +30,7 @@ jobs:
       - name: Set up uv
         uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
-          version-file: .github/pre-commit/uv.lock
+          version-file: tools/pre-commit/uv.lock
 
       - name: Install pre-commit
         id: pre-commit
@@ -40,7 +40,7 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/pre-commit
-          key: pre-commit-${{ hashFiles('.pre-commit-config.yaml', '.github/pre-commit/uv.lock') }}
+          key: pre-commit-${{ hashFiles('.pre-commit-config.yaml', 'tools/pre-commit/uv.lock') }}
 
       - name: Log in to Docker Hub and load the cached images
         id: docker

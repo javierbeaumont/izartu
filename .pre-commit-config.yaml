@@ -81,7 +81,7 @@ repos:
       - id: insert-license
         files: \.php$
         args:
-          - --license-filepath=scripts/license-header.txt
+          - --license-filepath=tools/license-header.txt
           - --comment-style=//
           - --insert-license-after-regex=^<\?php$
           - --detect-license-in-X-top-lines=25
@@ -90,7 +90,7 @@ repos:
         name: Insert license in JavaScript
         files: \.js$
         args:
-          - --license-filepath=scripts/license-header.txt
+          - --license-filepath=tools/license-header.txt
           - --comment-style=//
           - --detect-license-in-X-top-lines=25
           - --no-extra-eol
@@ -98,7 +98,7 @@ repos:
         name: Insert license in shell scripts and the Makefile
         files: (\.sh|^Makefile)$
         args:
-          - --license-filepath=scripts/license-header.txt
+          - --license-filepath=tools/license-header.txt
           - --comment-style=#
           - --detect-license-in-X-top-lines=25
           - --no-extra-eol
@@ -106,7 +106,7 @@ repos:
         name: Insert license in CSS
         files: \.css$
         args:
-          - --license-filepath=scripts/license-header.txt
+          - --license-filepath=tools/license-header.txt
           - --comment-style=/*| *| */
           - --detect-license-in-X-top-lines=25
           - --no-extra-eol

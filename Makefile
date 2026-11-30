@@ -35,7 +35,7 @@ override MYSQL_VERSION := $(call platform,mysql,$(MYSQL_VERSION))
 RUN := docker/dev-image.sh php && $(COMPOSE) run --rm -T
 # Only the integration tests need the database, so no tool starts it.
 TOOL := $(RUN) --no-deps test
-PRE_COMMIT := uv run --locked --project .github/pre-commit pre-commit
+PRE_COMMIT := uv run --locked --project tools/pre-commit pre-commit
 
 .PHONY: help up down build versions deps deps-update test test-unit test-integration test-e2e style fmt analyse \
 	check-require check-extensions check-layers check-rebuild upgradable validate audit audit-fix check user \
@@ -142,8 +142,8 @@ lint: ## run the commit hooks on every file
 check-secrets: ## check HEAD's history for secrets
 	$(PRE_COMMIT) run --hook-stage manual gitleaks-history --all-files
 
-pre-commit-sync: ## install the locked pre-commit, in .github/pre-commit/.venv
-	uv sync --locked --project .github/pre-commit
+pre-commit-sync: ## install the locked pre-commit, in tools/pre-commit/.venv
+	uv sync --locked --project tools/pre-commit
 
-pre-commit-lock: ## lock pre-commit, in .github/pre-commit/uv.lock
-	uv lock --project .github/pre-commit
+pre-commit-lock: ## lock pre-commit, in tools/pre-commit/uv.lock
+	uv lock --project tools/pre-commit

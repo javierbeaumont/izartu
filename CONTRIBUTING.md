@@ -27,9 +27,9 @@ vulnerability privately instead, as [SECURITY.md](SECURITY.md) explains.
 
 You need Docker with the Compose plugin, `make`, a `.env` at the clone's root with the database credentials
 ([README, "Installation"](README.md#installation)) and, for the hooks, [uv](https://docs.astral.sh/uv/), which runs the
-[pre-commit](https://pre-commit.com) locked in [`.github/pre-commit/`](.github/pre-commit/) (`make pre-commit-sync`
-after the lock changes). Every task has a `make` target (`make help` lists them), and the hooks and CI call the same
-targets, so each command is defined once:
+[pre-commit](https://pre-commit.com) locked in [`tools/pre-commit/`](tools/pre-commit/) (`make pre-commit-sync` after
+the lock changes). Every task has a `make` target (`make help` lists them), and the hooks and CI call the same targets,
+so each command is defined once:
 
 ```sh
 make deps    # install the dev dependencies (PHPUnit, PHPStan, PHP-CS-Fixer) into vendor/, once
@@ -157,4 +157,4 @@ A release's image is its code, from its tag, with `main`'s packaging (the Docker
 ## License
 
 izartu is licensed under the GNU AGPL, version 3 or any later version, and contributions are accepted under the same
-terms. Every source file carries the [licence header](scripts/license-header.txt); the hooks add it for you.
+terms. Every source file carries the [licence header](tools/license-header.txt); the hooks add it for you.
