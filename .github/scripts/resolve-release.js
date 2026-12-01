@@ -17,10 +17,10 @@
 //  You should have received a copy of the GNU Affero General Public License
 //  along with izartu. If not, see <https://www.gnu.org/licenses/>.
 
-// Resolves the release a run of the container images workflow publishes: the tag vX.Y.Z pushed, or the newest on a run
-// by hand on main, which publishes it if its tag's run did not and otherwise rebuilds it in place; any other ref is
-// refused. It is published as X.Y.Z, X.Y and latest, and its docker/compose.yaml has to name X.Y. The packaging is one
-// commit of main for the whole run.
+// Resolves the release a run of the container images workflow publishes: the tag vX.Y.Z pushed, or the newest on a
+// scheduled run or one by hand on main, which publishes it if its tag's run did not and otherwise rebuilds it in place;
+// any other ref is refused. It is published as X.Y.Z, X.Y and latest, and its docker/compose.yaml has to name X.Y. The
+// packaging is one commit of main for the whole run.
 const { capture } = require('./commands.js');
 
 const RELEASE = /^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$/;
@@ -38,7 +38,7 @@ module.exports = async ({ context, core, exec }) => {
     let tag;
     let packaging;
 
-    if (context.eventName === 'workflow_dispatch') {
+    if (context.eventName !== 'push') {
         if (context.ref !== 'refs/heads/main') {
             throw new Error(`refusing to run on ${context.ref}: a run by hand is on main, whose packaging it takes`);
         }

@@ -4,14 +4,21 @@ on:
   push:
     tags:
       - v*
+  workflow_call:
+    secrets:
+      DOCKERHUB_PULL_TOKEN:
+        required: false
+      DOCKERHUB_PUSH_TOKEN:
+        required: false
   workflow_dispatch:
 
 permissions:
   contents: read
 
-# One publication at a time, so a rebuild and a new release never move `X.Y` and `latest` out of order.
+# One publication at a time, so a rebuild and a new release never move `X.Y` and `latest` out of order. A name of its
+# own: called by another workflow, `github.workflow` is the caller's.
 concurrency:
-  group: ${{ github.workflow }}
+  group: container-images
 
 # A release's code, from its tag, with `main`'s packaging: the Dockerfile, `docker/` and the Makefile. Tagged only when
 # every platform's build passed.

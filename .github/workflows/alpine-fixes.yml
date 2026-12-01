@@ -38,46 +38,23 @@ jobs:
 
       - name: List the packages Alpine has fixed
         id: upgradable
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         env:
           ARCH: ${{ matrix.arch }}
           IMAGE: ghcr.io/${{ github.repository }}:latest
-        run: |
-          fixed=$(make upgradable)
-          printf '%s\n' '```' "$fixed" '```' >> "$GITHUB_STEP_SUMMARY"
-          echo "$ARCH=${fixed:+true}" >> "$GITHUB_OUTPUT"
+        with:
+          script: await require('./.github/scripts/list-upgradable.js')({ core, exec })
 
-  # Waits for the rebuild, so its failure is this run's: a scheduled run notifies whoever last edited its cron, a run
-  # dispatched with GITHUB_TOKEN maybe no one.
   rebuild:
     name: Rebuild
     needs: check
-    if: needs.check.outputs.amd64 || needs.check.outputs.arm64
-    runs-on: ubuntu-latest
-    timeout-minutes: 120
+    if: needs.check.outputs.amd64 == 'true' || needs.check.outputs.arm64 == 'true'
     permissions:
-      actions: write
-    steps:
-      # With `main`'s packaging.
-      - name: Rebuild the newest release's image
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          # API version 2026-03-10 answers with the run it starts.
-          run=$(gh api --method POST -H 'X-GitHub-Api-Version: 2026-03-10' \
-            "repos/$GITHUB_REPOSITORY/actions/workflows/container-images.yml/dispatches" \
-            -f ref=main --jq .workflow_run_id)
-          if [ -z "$run" ]; then
-            echo "the dispatch returned no run" >&2
-            exit 1
-          fi
-          echo "[Container images]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$run)" >> "$GITHUB_STEP_SUMMARY"
-          state=
-          until [ "${state%% *}" = completed ]; do
-            sleep 60
-            state=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run" --jq '.status + " " + (.conclusion // "")') \
-              || continue
-          done
-          if [ "$state" != "completed success" ]; then
-            echo "the rebuild ended: ${state#completed }" >&2
-            exit 1
-          fi
+      attestations: write
+      contents: write
+      id-token: write
+      packages: write
+    uses: ./.github/workflows/container-images.yml
+    secrets:
+      DOCKERHUB_PULL_TOKEN: ${{ secrets.DOCKERHUB_PULL_TOKEN }}
+      DOCKERHUB_PUSH_TOKEN: ${{ secrets.DOCKERHUB_PUSH_TOKEN }}
