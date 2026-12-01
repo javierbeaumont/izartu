@@ -4,6 +4,9 @@ services:
       file: docker/compose.yaml
       service: app
     build:
+      args:
+        - PHP_SHA256
+        - PHP_SOURCE_VERSION
       context: .
       target: base
     image: !reset null

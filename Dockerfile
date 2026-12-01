@@ -1,17 +1,15 @@
-ARG PHP_SOURCE_VERSION=8.5.12
-ARG PHP_SHA256=08bc2eba2a588654ade1357174aa646b761556c862dda0678345ee29ed481209
-
 # The base of PHP's build and of the image.
 FROM alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf AS alpine
 
 # PHP's source, signed by a release manager and checked to be the version named, which the signature does not prove.
 FROM alpine AS php-source
 
+# The version and its tar.xz's sha256, given to every build.
 ARG PHP_SOURCE_VERSION
 ARG PHP_SHA256
 
-ADD --checksum=sha256:${PHP_SHA256} \
-    https://www.php.net/distributions/php-${PHP_SOURCE_VERSION}.tar.xz /php.tar.xz
+ADD --checksum=sha256:${PHP_SHA256:?} \
+    https://www.php.net/distributions/php-${PHP_SOURCE_VERSION:?}.tar.xz /php.tar.xz
 
 # The signature by wget: an ADD without a checksum would fetch it on every build, cached or not.
 RUN --mount=type=bind,source=docker/php-keys.asc,target=/php-keys.asc \
@@ -130,9 +128,11 @@ CMD ["entrypoint.sh"]
 # The published image, with the code of a release archive (`git archive`) as the build context `source`: what a release
 # download carries, VERSION stamped.
 FROM base AS release
+ARG PHP_SHA256
 ARG PHP_SOURCE_VERSION
 # The description's second line starts at the margin: a value keeps a continuation line's leading spaces.
-LABEL org.izartu.php.version=${PHP_SOURCE_VERSION} \
+LABEL org.izartu.php.sha256=${PHP_SHA256} \
+      org.izartu.php.version=${PHP_SOURCE_VERSION} \
       org.opencontainers.image.licenses=AGPL-3.0-or-later \
       org.opencontainers.image.description="Self-hosted bookmark manager based on tags, private by default. \
 nginx and PHP-FPM on Alpine."

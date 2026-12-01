@@ -164,6 +164,7 @@ repos:
             composer(-require-checker)?\.json|
             docker-compose\.yml|
             docker/check-extensions\.php|
+            docker/latest-php\.sh|
             Dockerfile|
             Makefile
           )$
@@ -173,7 +174,7 @@ repos:
         name: the image's layers
         entry: make check-layers
         language: system
-        files: ^(Dockerfile|docker/(pin-mtimes|check-layers)\.sh)$
+        files: ^(Dockerfile|docker/(pin-mtimes|check-layers|latest-php)\.sh)$
         pass_filenames: false
         stages: [pre-push]
       - id: phpunit

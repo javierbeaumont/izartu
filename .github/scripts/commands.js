@@ -66,11 +66,30 @@ async function checkPlatformImages(exec, indexes) {
     return images;
 }
 
-// Fails if publishing VERSION, with the packaging at commit PACKAGING, as REF would move it back: VERSION older than
-// REF's version label, or REF's packaging label outside PACKAGING's history. Whether REF is published.
-async function checkTag(exec, ref, version, packaging) {
-    if (!/^\d+\.\d+\.\d+$/.test(version)) {
+const SHA256 = /^[0-9a-f]{64}$/;
+const VERSION = /^\d+\.\d+\.\d+$/;
+
+// Below zero when VERSION is older than OTHER, zero when the same; both with the same number of parts.
+function compareVersions(version, other) {
+    const [parts, otherParts] = [version, other].map((text) => text.split('.').map(Number));
+
+    return parts.map((part, i) => part - otherParts[i]).find(Boolean) ?? 0;
+}
+
+// Fails if publishing VERSION, with the packaging at commit PACKAGING and PHP { version, sha256 }, as REF would move it
+// back: VERSION older than REF's version label, REF's packaging label outside PACKAGING's history, or PHP older than
+// REF's; the same PHP with another sha256 fails too. Whether REF is published.
+async function checkTag(exec, ref, version, packaging, php) {
+    if (!VERSION.test(version)) {
         throw new Error(`not a version of izartu: '${version}'`);
+    }
+
+    if (!VERSION.test(php.version)) {
+        throw new Error(`not a PHP version: '${php.version}'`);
+    }
+
+    if (!SHA256.test(php.sha256)) {
+        throw new Error(`not a sha256 of PHP: '${php.sha256}'`);
     }
 
     const resolution = await exec.getExecOutput('git', ['rev-parse', '--verify', `${packaging}^{commit}`], {
@@ -108,21 +127,40 @@ async function checkTag(exec, ref, version, packaging) {
     const shown = (values) => values.map((value) => value ?? 'none').join(' ');
 
     const published = label('org.opencontainers.image.version');
-    const parts = (text) => text.split('.').map(Number);
 
     if (published.length === 1 && published[0] === null) {
         throw new Error(`${ref} has no label org.opencontainers.image.version`);
     }
 
-    if (published.length !== 1 || !/^\d+\.\d+\.\d+$/.test(published[0])) {
+    if (published.length !== 1 || !VERSION.test(published[0])) {
         throw new Error(`${ref} has no single version of izartu: '${shown(published)}'`);
     }
 
-    const [ours, theirs] = [parts(version), parts(published[0])];
-    const difference = ours.map((part, i) => part - theirs[i]).find(Boolean);
-
-    if (difference < 0) {
+    if (compareVersions(version, published[0]) < 0) {
         throw new Error(`izartu ${version} is older than ${ref}'s ${published[0]}`);
+    }
+
+    const publishedPhp = label('org.izartu.php.version');
+
+    if (publishedPhp.length !== 1 || !VERSION.test(publishedPhp[0] ?? '')) {
+        throw new Error(`${ref} has no single PHP version: '${shown(publishedPhp)}'`);
+    }
+
+    const phpDifference = compareVersions(php.version, publishedPhp[0]);
+
+    if (phpDifference < 0) {
+        throw new Error(`PHP ${php.version} is older than ${ref}'s ${publishedPhp[0]}`);
+    }
+
+    // Images published before the label have none.
+    const sha256s = label('org.izartu.php.sha256');
+
+    if (sha256s.length !== 1) {
+        throw new Error(`${ref} has no single sha256 of its PHP: '${shown(sha256s)}'`);
+    }
+
+    if (phpDifference === 0 && sha256s[0] !== null && sha256s[0] !== php.sha256) {
+        throw new Error(`${ref}'s PHP ${publishedPhp[0]} has the sha256 ${sha256s[0]}, not ${php.sha256}`);
     }
 
     // Images published before the label have none.
@@ -153,4 +191,4 @@ async function checkTag(exec, ref, version, packaging) {
     return true;
 }
 
-module.exports = { capture, checkPlatformImages, checkTag, inspect };
+module.exports = { SHA256, VERSION, capture, checkPlatformImages, checkTag, compareVersions, inspect };

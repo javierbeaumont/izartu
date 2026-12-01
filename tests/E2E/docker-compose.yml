@@ -1,6 +1,9 @@
 services:
   app:
     build:
+      args:
+        - PHP_SHA256
+        - PHP_SOURCE_VERSION
       context: .
       target: release
       additional_contexts:

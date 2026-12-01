@@ -33,7 +33,8 @@ trap 'docker rmi -f "$TAG-a" "$TAG-b" >/dev/null 2>&1 || true; rm -rf "$WORK"' E
 trap 'exit 1' INT TERM
 
 for build in a b; do
-    docker build --load --target system --no-cache-filter system -t "$TAG-$build" .
+    docker build --load --target system --no-cache-filter system --build-arg PHP_SHA256 \
+        --build-arg PHP_SOURCE_VERSION -t "$TAG-$build" .
     docker image inspect --format '{{range .RootFS.Layers}}{{println .}}{{end}}' "$TAG-$build" >"$WORK/$build"
 done
 

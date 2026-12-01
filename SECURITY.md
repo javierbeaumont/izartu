@@ -55,4 +55,5 @@ The image's labels name:
 
 - `org.izartu.packaging`: the commit of `main` whose packaging built it, also named by the provenance.
 - `org.opencontainers.image.revision`: the release's commit.
-- `org.izartu.php.version`: its PHP version.
+- `org.izartu.php.version`: its PHP version, the newest patch when it was built.
+- `org.izartu.php.sha256`: the sha256 of that PHP's source on php.net.

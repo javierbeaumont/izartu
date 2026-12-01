@@ -30,6 +30,8 @@ jobs:
     outputs:
       commit: ${{ steps.release.outputs.commit }}
       packaging: ${{ steps.release.outputs.packaging }}
+      php-sha256: ${{ steps.release.outputs.php-sha256 }}
+      php-version: ${{ steps.release.outputs.php-version }}
       published: ${{ steps.release.outputs.published }}
       tag: ${{ steps.release.outputs.tag }}
       tags: ${{ steps.release.outputs.tags }}
@@ -57,6 +59,8 @@ jobs:
     with:
       commit: ${{ needs.version.outputs.commit }}
       packaging: ${{ needs.version.outputs.packaging }}
+      php-sha256: ${{ needs.version.outputs.php-sha256 }}
+      php-version: ${{ needs.version.outputs.php-version }}
       published: ${{ needs.version.outputs.published == 'true' }}
       tag: ${{ needs.version.outputs.tag }}
       version: ${{ needs.version.outputs.version }}
@@ -76,6 +80,8 @@ jobs:
     uses: ./.github/workflows/image-publish.yml
     with:
       packaging: ${{ needs.version.outputs.packaging }}
+      php-sha256: ${{ needs.version.outputs.php-sha256 }}
+      php-version: ${{ needs.version.outputs.php-version }}
       tags: ${{ needs.version.outputs.tags }}
       version: ${{ needs.version.outputs.version }}
     secrets:

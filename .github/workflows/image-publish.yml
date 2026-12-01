@@ -7,6 +7,14 @@ on:
         description: The commit of `main` whose packaging builds the image
         required: true
         type: string
+      php-sha256:
+        description: The sha256 of PHP's tar.xz on php.net
+        required: true
+        type: string
+      php-version:
+        description: The image's PHP, X.Y.Z
+        required: true
+        type: string
       tags:
         description: The tags to publish, separated by spaces
         required: true
@@ -75,6 +83,8 @@ jobs:
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         env:
           PACKAGING: ${{ inputs.packaging }}
+          PHP_SHA256: ${{ inputs.php-sha256 }}
+          PHP_SOURCE_VERSION: ${{ inputs.php-version }}
           TAGS: ${{ inputs.tags }}
           VERSION: ${{ inputs.version }}
         with:

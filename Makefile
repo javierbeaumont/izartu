@@ -31,14 +31,17 @@ platform = $(if $(filter-out latest,$(2)),$(2),$(call newest,$(1)))
 export PHP_VERSION MYSQL_VERSION
 override PHP_VERSION := $(call platform,php,$(PHP_VERSION))
 override MYSQL_VERSION := $(call platform,mysql,$(MYSQL_VERSION))
+# The image's builds take the environment's PHP, or else the published image's, read by the recipe: offline, only a
+# build fails.
+LATEST_PHP := $(if $(and $(PHP_SOURCE_VERSION),$(PHP_SHA256)),,php="$$(docker/latest-php.sh)" && export $$php;)
 # No TTY: pre-commit gives hooks no terminal on stdin, which older Compose versions do not detect.
 RUN := docker/dev-image.sh php && $(COMPOSE) run --rm -T
 # Only the integration tests need the database, so no tool starts it.
 TOOL := $(RUN) --no-deps test
 PRE_COMMIT := uv run --locked --project tools/pre-commit pre-commit
 
-.PHONY: help up down build versions deps deps-update test test-unit test-integration test-e2e style fmt analyse \
-	check-require check-extensions check-layers check-rebuild upgradable validate audit audit-fix check user \
+.PHONY: help up down build latest-php versions deps deps-update test test-unit test-integration test-e2e style fmt \
+	analyse check-require check-extensions check-layers check-rebuild upgradable validate audit audit-fix check user \
 	hooks lint check-secrets pre-commit-sync pre-commit-lock
 
 help: ## list the targets
@@ -46,13 +49,16 @@ help: ## list the targets
 
 up: ## start the stack in the background
 	docker/dev-image.sh mysql
-	$(COMPOSE) up -d app db
+	$(LATEST_PHP) $(COMPOSE) up -d app db
 
 down: ## stop the stack (the database volume survives)
 	$(COMPOSE) down
 
 build: ## build the dev PHP image for PHP_VERSION (unset: the newest PHP)
 	docker/dev-image.sh php
+
+latest-php: ## print the PHP of the image published as latest, as build args
+	@docker/latest-php.sh
 
 versions: ## print the resolved PHP_VERSION, MYSQL_VERSION and their dev images' hashes as an env file
 	@echo "PHP_VERSION=$(PHP_VERSION)"
@@ -78,7 +84,7 @@ test-integration: ## run the integration tests (MySQL, filesystem)
 	$(RUN) test sh -c 'php private/cli/migrate.php && vendor/bin/phpunit --testsuite integration'
 
 test-e2e: ## run the end-to-end test on a throwaway stack
-	tests/E2E/run.sh
+	$(if $(IMAGE),,$(LATEST_PHP)) tests/E2E/run.sh
 
 # php-cs-fixer warns, here and in fmt, that it runs on a newer PHP than composer.json's floor: its locked dependencies
 # do not install on the floor, and CI runs the tests on every supported version.
@@ -102,12 +108,12 @@ check-require: ## check that the code calls only PHP's core and the extensions c
 check-extensions: ## check the image's PHP modules against composer.json (IMAGE, or else the dev app; CODE_TAG)
 	composer="$$($(if $(CODE_TAG),git show 'refs/tags/$(CODE_TAG):composer.json',cat composer.json))" \
 		|| { echo "no composer.json in $(or $(CODE_TAG),the working tree)" >&2; exit 1; }; \
-	$(if $(IMAGE),docker run --rm -i $(IMAGE),$(COMPOSE) run --rm -T --build --no-deps app) \
+	$(if $(IMAGE),docker run --rm -i $(IMAGE),$(LATEST_PHP) $(COMPOSE) run --rm -T --build --no-deps app) \
 		php -- "$$composer" "$$(cat composer-require-checker.json)" $(if $(CODE_TAG),--at-least) \
 		< docker/check-extensions.php
 
 check-layers: ## check that two builds of the image's system stage make the same layers
-	docker/check-layers.sh
+	$(LATEST_PHP) docker/check-layers.sh
 
 # Not in `check`: it needs the image published under the rebuilt release's version.
 check-rebuild: ## check that a rebuild of a release (IMAGE) has the code of its published image (PUBLISHED)

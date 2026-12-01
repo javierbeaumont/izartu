@@ -11,6 +11,14 @@ on:
         description: The commit of `main` whose packaging builds the image
         required: true
         type: string
+      php-sha256:
+        description: The sha256 of PHP's tar.xz on php.net
+        required: true
+        type: string
+      php-version:
+        description: The image's PHP, X.Y.Z
+        required: true
+        type: string
       published:
         description: Whether the version is published, so this build rebuilds it
         required: true
@@ -36,6 +44,10 @@ jobs:
     name: ${{ matrix.arch }}
     runs-on: ubuntu-${{ matrix.ubuntu }}${{ matrix.arch == 'arm64' && '-arm' || '' }}
     timeout-minutes: 30
+    # The run's PHP, for check-layers' builds too.
+    env:
+      PHP_SHA256: ${{ inputs.php-sha256 }}
+      PHP_SOURCE_VERSION: ${{ inputs.php-version }}
     permissions:
       contents: read
       packages: write
@@ -78,6 +90,9 @@ jobs:
       - name: Build the image
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
+          build-args: &php |
+            PHP_SHA256=${{ env.PHP_SHA256 }}
+            PHP_SOURCE_VERSION=${{ env.PHP_SOURCE_VERSION }}
           build-contexts: source=${{ runner.temp }}/source
           context: .
           labels: &labels |
@@ -151,6 +166,7 @@ jobs:
         id: push
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
+          build-args: *php
           build-contexts: source=${{ runner.temp }}/source
           context: .
           labels: *labels

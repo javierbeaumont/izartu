@@ -114,11 +114,16 @@ jobs:
         with:
           token: ${{ secrets.DOCKERHUB_PULL_TOKEN }}
 
+      # The job's PHP, for check-layers' builds too.
+      - name: Take the published image's PHP
+        run: make -s latest-php >> "$GITHUB_ENV"
+
       - name: Build the image from the release archive
         run: |
           mkdir "$RUNNER_TEMP/source"
           git archive HEAD | tar -x -C "$RUNNER_TEMP/source"
-          docker build --target release --build-context source="$RUNNER_TEMP/source" -t izartu:candidate .
+          docker build --target release --build-context source="$RUNNER_TEMP/source" --build-arg PHP_SHA256 \
+            --build-arg PHP_SOURCE_VERSION -t izartu:candidate .
           docker save -o "$RUNNER_TEMP/image.tar" izartu:candidate
 
       - name: Check the image's PHP label
