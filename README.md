@@ -1,30 +1,31 @@
-# izartu
+# <img src="public/image/star-light.svg" alt="" width="22" height="22"> izartu
 
-[![Tests][b-tests]][w-tests] [![Lint and static analysis][b-lint]][w-lint] [![Security analysis][b-sec]][w-sec]
+![Dependencies: 0][b-deps] [![Tests][b-tests]][w-tests] [![OpenSSF Scorecard][b-scorecard]][scorecard] [![Latest
+release][b-rel]][rel] [![License: AGPLv3][b-lic]][lic]
 
 izartu is a lightweight, self-hosted web bookmark manager based on tags: your bookmarks are private by default, and
 making one public shares it on your instance's feed.
 
-[Website](https://izartu.org) · [Code documentation](https://izartu.org/doc/)
+[Website](https://izartu.org) · [Atom feed](https://izartu.org/atom.xml)
 
 <picture>
-  <source media="(prefers-color-scheme: light)" srcset=".github/screenshots/app-desktop-light.webp">
-  <img src=".github/screenshots/app-desktop-dark.webp" alt="The izartu feed on a laptop, a user logged in: the latest
-    bookmarks with their tags, one of them private, and the tag cloud beside them.">
+  <source media="(prefers-color-scheme: light)" srcset="docs/app-desktop-light.webp">
+  <img src="docs/app-desktop-dark.webp" alt="The izartu feed on a laptop, a user logged in: the latest bookmarks with
+    their tags, one of them private, and the tag cloud beside them.">
 </picture>
 
 <details>
   <summary>In the other theme</summary>
   <picture>
-    <source media="(prefers-color-scheme: light)" srcset=".github/screenshots/app-desktop-dark.webp">
-    <img src=".github/screenshots/app-desktop-light.webp" alt="The same feed in the other theme.">
+    <source media="(prefers-color-scheme: light)" srcset="docs/app-desktop-dark.webp">
+    <img src="docs/app-desktop-light.webp" alt="The same feed in the other theme.">
   </picture>
 </details>
 
 <p>
-  <img src=".github/screenshots/app-phone-dark.webp" width="49%" alt="The same feed on a phone, in the dark theme: the
-    tag cloud first, then the latest bookmarks.">
-  <img src=".github/screenshots/app-phone-light.webp" width="49%" alt="And in the light theme.">
+  <img src="docs/app-phone-dark.webp" width="49%" alt="The same feed on a phone, in the dark theme: the tag cloud first,
+    then the latest bookmarks.">
+  <img src="docs/app-phone-light.webp" width="49%" alt="And in the light theme.">
 </p>
 
 ## Features
@@ -532,9 +533,12 @@ run a modified version as a network service, you must offer its source to the us
 is set in [Inter](https://rsms.me/inter/), by The Inter Project Authors, under the SIL Open Font License 1.1
 ([public/font/OFL.txt](public/font/OFL.txt)).
 
+[b-deps]: https://img.shields.io/badge/Dependencies-0-brightgreen
 [b-tests]: https://github.com/javierbeaumont/izartu/actions/workflows/tests.yml/badge.svg
 [w-tests]: https://github.com/javierbeaumont/izartu/actions/workflows/tests.yml
-[b-lint]: https://github.com/javierbeaumont/izartu/actions/workflows/lint-and-static-analysis.yml/badge.svg
-[w-lint]: https://github.com/javierbeaumont/izartu/actions/workflows/lint-and-static-analysis.yml
-[b-sec]: https://github.com/javierbeaumont/izartu/actions/workflows/security-analysis.yml/badge.svg
-[w-sec]: https://github.com/javierbeaumont/izartu/actions/workflows/security-analysis.yml
+[b-scorecard]: https://api.scorecard.dev/projects/github.com/javierbeaumont/izartu/badge
+[scorecard]: https://scorecard.dev/viewer/?uri=github.com/javierbeaumont/izartu
+[b-rel]: https://img.shields.io/github/v/release/javierbeaumont/izartu?label=Release
+[rel]: https://github.com/javierbeaumont/izartu/releases/latest
+[b-lic]: https://img.shields.io/badge/License-AGPLv3-blue
+[lic]: https://github.com/javierbeaumont/izartu/blob/main/LICENSE
