@@ -147,8 +147,9 @@ A release's image is its code, from its tag, with `main`'s packaging (the Docker
 
 - **An annotated tag `vX.Y.Z`** on `main`'s last commit builds it for amd64 and arm64, checks its extensions and layers
   and that it has every fix Alpine published, runs the release's own e2e test on each, publishes it on Docker Hub and
-  GHCR as `X.Y.Z`, `X.Y` and `latest`, and creates the GitHub Release: the tag's subject as its title, the rest of its
-  message as its notes, and the signed source archive and `compose.yaml`.
+  GHCR as `X.Y.Z`, `X.Y` and `latest`, never moving one back to an older version or packaging, and creates the GitHub
+  Release: the tag's subject as its title, the rest of its message as its notes, and the signed source archive and
+  `compose.yaml`.
 - **Run by hand on `main`**, the [Container images](.github/workflows/container-images.yml) workflow publishes the
   newest release if its tag's run did not, and otherwise rebuilds its image in place with the same code: a fix to the
   packaging reaches the image without a release.

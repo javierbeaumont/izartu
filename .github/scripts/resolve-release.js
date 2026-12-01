@@ -21,7 +21,7 @@
 // scheduled run or one by hand on main, which publishes it if its tag's run did not and otherwise rebuilds it in place;
 // any other ref is refused. It is published as X.Y.Z, X.Y and latest, and its docker/compose.yaml has to name X.Y. The
 // packaging is one commit of main for the whole run.
-const { capture } = require('./commands.js');
+const { capture, checkTag } = require('./commands.js');
 
 const RELEASE = /^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$/;
 
@@ -87,20 +87,20 @@ module.exports = async ({ context, core, exec }) => {
         throw new Error(`${tag}'s docker/compose.yaml names the image ${named}, not ${minor}`);
     }
 
-    const image = `ghcr.io/${context.repo.owner}/${context.repo.repo}:${version}`;
-    const inspection = await exec.getExecOutput('docker', ['buildx', 'imagetools', 'inspect', image], {
-        ignoreReturnCode: true,
-    });
+    const moved = [version, minor, 'latest'];
+    const published = {};
 
-    if (inspection.exitCode !== 0 && !inspection.stderr.includes(`${image}: not found`)) {
-        throw new Error(inspection.stderr.trim());
+    for (const name of moved) {
+        const ref = `ghcr.io/${context.repo.owner}/${context.repo.repo}:${name}`;
+        published[name] = await checkTag(exec, ref, version, packaging);
+        core.info(`${ref}: ${published[name] ? 'OK' : 'not published'}`);
     }
 
     core.setOutput('commit', commit);
     core.setOutput('packaging', packaging);
-    core.setOutput('published', inspection.exitCode === 0);
+    core.setOutput('published', published[version]);
     core.setOutput('tag', tag);
-    core.setOutput('tags', `${version} ${minor} latest`);
+    core.setOutput('tags', moved.join(' '));
     core.setOutput('version', version);
 
     await core.summary.addRaw(`${tag}'s code with the packaging of main at ${packaging}`, true).write();

@@ -3,8 +3,16 @@ name: Image publication
 on:
   workflow_call:
     inputs:
+      packaging:
+        description: The commit of `main` whose packaging builds the image
+        required: true
+        type: string
       tags:
         description: The tags to publish, separated by spaces
+        required: true
+        type: string
+      version:
+        description: The release's version, X.Y.Z
         required: true
         type: string
     secrets:
@@ -30,9 +38,11 @@ jobs:
       id-token: write
       packages: write
     steps:
+      # The whole history, to compare the packaging commits.
       - name: Check out the scripts
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 0
           persist-credentials: false
           sparse-checkout: .github/scripts
 
@@ -59,6 +69,16 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
           registry: ghcr.io
           username: ${{ github.actor }}
+
+      # Before anything is signed: a re-run of failed jobs comes with inputs resolved before.
+      - name: Check that no tag moves back
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        env:
+          PACKAGING: ${{ inputs.packaging }}
+          TAGS: ${{ inputs.tags }}
+          VERSION: ${{ inputs.version }}
+        with:
+          script: await require('./.github/scripts/check-tags.js')({ context, core, exec })
 
       - name: Extract the SBOMs
         id: sbom

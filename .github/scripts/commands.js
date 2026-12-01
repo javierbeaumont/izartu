@@ -66,4 +66,91 @@ async function checkPlatformImages(exec, indexes) {
     return images;
 }
 
-module.exports = { capture, checkPlatformImages, inspect };
+// Fails if publishing VERSION, with the packaging at commit PACKAGING, as REF would move it back: VERSION older than
+// REF's version label, or REF's packaging label outside PACKAGING's history. Whether REF is published.
+async function checkTag(exec, ref, version, packaging) {
+    if (!/^\d+\.\d+\.\d+$/.test(version)) {
+        throw new Error(`not a version of izartu: '${version}'`);
+    }
+
+    const resolution = await exec.getExecOutput('git', ['rev-parse', '--verify', `${packaging}^{commit}`], {
+        ignoreReturnCode: true,
+    });
+
+    if (resolution.exitCode !== 0) {
+        throw new Error(`not a commit: '${packaging}'`);
+    }
+
+    const commit = resolution.stdout.trim();
+
+    const args = ['buildx', 'imagetools', 'inspect', ref, '--format', '{{json .Image}}'];
+    const inspection = await exec.getExecOutput('docker', args, { silent: true, ignoreReturnCode: true });
+
+    if (inspection.exitCode !== 0) {
+        if (inspection.stderr.includes(`${ref}: not found`)) {
+            return false;
+        }
+
+        throw new Error(`${ref}: ${inspection.stderr.trim()}`);
+    }
+
+    process.stderr.write(inspection.stderr);
+
+    // One image, or one per platform; null for what is no image.
+    const inspected = JSON.parse(inspection.stdout);
+    const images = inspected?.config ? [inspected] : Object.values(inspected ?? {});
+
+    if (images.length === 0) {
+        throw new Error(`${ref} is not an image`);
+    }
+
+    const label = (name) => [...new Set(images.map((platform) => platform.config?.Labels?.[name] ?? null))];
+    const shown = (values) => values.map((value) => value ?? 'none').join(' ');
+
+    const published = label('org.opencontainers.image.version');
+    const parts = (text) => text.split('.').map(Number);
+
+    if (published.length === 1 && published[0] === null) {
+        throw new Error(`${ref} has no label org.opencontainers.image.version`);
+    }
+
+    if (published.length !== 1 || !/^\d+\.\d+\.\d+$/.test(published[0])) {
+        throw new Error(`${ref} has no single version of izartu: '${shown(published)}'`);
+    }
+
+    const [ours, theirs] = [parts(version), parts(published[0])];
+    const difference = ours.map((part, i) => part - theirs[i]).find(Boolean);
+
+    if (difference < 0) {
+        throw new Error(`izartu ${version} is older than ${ref}'s ${published[0]}`);
+    }
+
+    // Images published before the label have none.
+    const packagings = label('org.izartu.packaging');
+
+    if (packagings.length !== 1 || (packagings[0] !== null && !/^[0-9a-f]{40}$/.test(packagings[0]))) {
+        throw new Error(`${ref} has no single packaging commit: '${shown(packagings)}'`);
+    }
+
+    if (packagings[0] === null) {
+        return true;
+    }
+
+    const ancestry = await exec.getExecOutput('git', ['merge-base', '--is-ancestor', packagings[0], commit], {
+        ignoreReturnCode: true,
+    });
+
+    // 1 is "not an ancestor"; 128, as for a commit the clone lacks, is git's own error.
+    if (ancestry.exitCode === 1) {
+        throw new Error(`${ref}'s packaging, ${packagings[0]}, is not in ${packaging}'s history`);
+    }
+
+    if (ancestry.exitCode !== 0) {
+        const failure = `git merge-base failed with ${ancestry.exitCode}: ${ancestry.stderr.trim()}`;
+        throw new Error(`${ref}'s packaging, ${packagings[0]}: ${failure}`);
+    }
+
+    return true;
+}
+
+module.exports = { capture, checkPlatformImages, checkTag, inspect };

@@ -75,7 +75,9 @@ jobs:
       packages: write
     uses: ./.github/workflows/image-publish.yml
     with:
+      packaging: ${{ needs.version.outputs.packaging }}
       tags: ${{ needs.version.outputs.tags }}
+      version: ${{ needs.version.outputs.version }}
     secrets:
       DOCKERHUB_PUSH_TOKEN: ${{ secrets.DOCKERHUB_PUSH_TOKEN }}
 
