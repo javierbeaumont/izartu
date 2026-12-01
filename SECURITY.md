@@ -28,10 +28,16 @@ versions of each are listed in the [README](README.md#requirements).
 ## Verifying the image
 
 The container image on Docker Hub and GHCR is built by the [Container images](.github/workflows/container-images.yml)
-workflow, which signs with Sigstore the provenance of each publication and the SBOM of each platform's image. The
-provenance and the image's label `org.izartu.packaging` name the commit of `main` whose packaging built it; its label
-`org.opencontainers.image.revision`, the release's. Its label `org.izartu.php.version` names its PHP. With the
-[GitHub CLI](https://cli.github.com), this checks that an image was built by that workflow from this repository:
+workflow, which [Alpine's fixes](.github/workflows/alpine-fixes.yml) also calls to rebuild it. Two workflows it calls
+sign with Sigstore:
+
+- [image-publish.yml](.github/workflows/image-publish.yml): the provenance of each publication and the SBOM of each
+  platform's image.
+- [image-release.yml](.github/workflows/image-release.yml): a release's source archive and `compose.yaml`.
+
+In a certificate, the signer is the workflow that signed, and the build configuration is the one the run started from.
+
+With the [GitHub CLI](https://cli.github.com), this checks that an image was signed by a workflow of this repository:
 
 ```sh
 gh attestation verify oci://docker.io/javierbeaumont/izartu:<tag> --repo javierbeaumont/izartu
@@ -39,8 +45,14 @@ gh attestation verify oci://docker.io/javierbeaumont/izartu:<tag> --repo javierb
 
 On GHCR, the image is `ghcr.io/javierbeaumont/izartu`. A platform's SBOM is checked the same way, on its image's digest
 (`docker buildx imagetools inspect` lists them) and with `--predicate-type https://spdx.dev/Document/v2.3`. A release's
-source archive and `compose.yaml` are signed too, and checked on the downloaded file:
+source archive and `compose.yaml` are checked on the downloaded file:
 
 ```sh
 gh attestation verify izartu-<version>.tar.gz --repo javierbeaumont/izartu
 ```
+
+The image's labels name:
+
+- `org.izartu.packaging`: the commit of `main` whose packaging built it, also named by the provenance.
+- `org.opencontainers.image.revision`: the release's commit.
+- `org.izartu.php.version`: its PHP version.
