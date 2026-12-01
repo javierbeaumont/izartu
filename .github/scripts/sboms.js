@@ -21,32 +21,17 @@
 // RUNNER_TEMP/sbom-<arch>.spdx.json, and outputs the image's digest as <arch>, to sign the SBOM on that image: buildx's
 // attestations are unsigned.
 const { readdirSync, writeFileSync } = require('node:fs');
-const { inspect, platformImages } = require('./commands.js');
+const { checkPlatformImages, inspect } = require('./commands.js');
 
 module.exports = async ({ context, core, exec }) => {
     const { DIGESTS, RUNNER_TEMP } = process.env;
     const repository = `${context.repo.owner}/${context.repo.repo}`;
-    const architectures = [];
+    const indexes = readdirSync(DIGESTS).map((digest) => `ghcr.io/${repository}@sha256:${digest}`);
 
-    for (const digest of readdirSync(DIGESTS)) {
-        const index = `ghcr.io/${repository}@sha256:${digest}`;
-        const images = await platformImages(exec, index);
-
-        if (images.length !== 1) {
-            throw new Error(`${index} lists ${images.length} platform images, not one`);
-        }
-
-        const [{ digest: image, platform }] = images;
+    for (const { index, digest, architecture } of await checkPlatformImages(exec, indexes)) {
         const sbom = await inspect(exec, index, 'SBOM.SPDX');
 
-        writeFileSync(`${RUNNER_TEMP}/sbom-${platform.architecture}.spdx.json`, JSON.stringify(sbom));
-        core.setOutput(platform.architecture, image);
-        architectures.push(platform.architecture);
-    }
-
-    // A re-run of one platform's build after the other's digest artifact expired would publish the image without that
-    // platform.
-    if (architectures.sort().join(' ') !== 'amd64 arm64') {
-        throw new Error(`the digests are for '${architectures.join(' ')}', not amd64 and arm64 once each`);
+        writeFileSync(`${RUNNER_TEMP}/sbom-${architecture}.spdx.json`, JSON.stringify(sbom));
+        core.setOutput(architecture, digest);
     }
 };

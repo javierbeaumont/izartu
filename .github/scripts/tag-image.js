@@ -20,12 +20,14 @@
 // Tags on Docker Hub and GHCR, as each of TAGS, the image made of the per-platform indexes whose digests name the files
 // in DIGESTS, with the index annotated with the image's description and licenses. Docker Hub gets a copy of GHCR's.
 const { readdirSync } = require('node:fs');
-const { inspect } = require('./commands.js');
+const { checkPlatformImages, inspect } = require('./commands.js');
 
 module.exports = async ({ context, core, exec }) => {
     const { DIGESTS, TAGS } = process.env;
     const repository = `${context.repo.owner}/${context.repo.repo}`;
     const indexes = readdirSync(DIGESTS).sort().map((digest) => `ghcr.io/${repository}@sha256:${digest}`);
+
+    await checkPlatformImages(exec, indexes);
 
     // GHCR reads a multi-platform image's description from its index's annotations only. The labels are the same on
     // every platform.

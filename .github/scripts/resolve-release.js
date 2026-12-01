@@ -40,7 +40,7 @@ module.exports = async ({ context, core, exec }) => {
 
     if (context.eventName !== 'push') {
         if (context.ref !== 'refs/heads/main') {
-            throw new Error(`refusing to run on ${context.ref}: a run by hand is on main, whose packaging it takes`);
+            throw new Error(`refusing to run on ${context.ref}: run it on main, whose packaging it takes`);
         }
 
         tag = newest;
