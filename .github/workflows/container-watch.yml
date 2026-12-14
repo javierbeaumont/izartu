@@ -1,4 +1,4 @@
-name: Alpine's fixes
+name: Container watch
 
 on:
   schedule:
@@ -12,10 +12,10 @@ concurrency:
   group: ${{ github.workflow }}
 
 # The newest release's image, `latest`, rebuilt in place by the container images workflow when Alpine has fixed one of
-# its packages on either platform.
+# its packages on either platform or the newest patch of the newest PHP in docker/dev/ is newer than the image's.
 jobs:
-  check:
-    name: Check / ${{ matrix.arch }}
+  alpine:
+    name: Alpine / ${{ matrix.arch }}
     runs-on: ubuntu-${{ matrix.ubuntu }}${{ matrix.arch == 'arm64' && '-arm' || '' }}
     timeout-minutes: 10
     # One output per platform: a matrix's legs share the job's outputs.
@@ -45,10 +45,35 @@ jobs:
         with:
           script: await require('./.github/scripts/list-upgradable.js')({ core, exec })
 
+  php:
+    name: PHP
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      newer: ${{ steps.php.outputs.newer }}
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Compare PHP's newest patch with the image's
+        id: php
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        env:
+          IMAGE: ghcr.io/${{ github.repository }}:latest
+        with:
+          script: await require('./.github/scripts/check-php.js')({ core, exec })
+
+  # Even if a check failed, which still fails the run.
   rebuild:
     name: Rebuild
-    needs: check
-    if: needs.check.outputs.amd64 == 'true' || needs.check.outputs.arm64 == 'true'
+    needs:
+      - alpine
+      - php
+    if: >-
+      !cancelled() && (needs.alpine.outputs.amd64 == 'true' || needs.alpine.outputs.arm64 == 'true'
+      || needs.php.outputs.newer == 'true')
     permissions:
       attestations: write
       contents: write

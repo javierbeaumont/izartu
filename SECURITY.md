@@ -20,7 +20,7 @@ Do **not** open a public GitHub issue for security-sensitive reports.
 ## Supported versions
 
 Only the latest release receives security fixes; its image is rebuilt in place, with the same code, when Alpine fixes
-one of the image's packages or the image itself is fixed.
+one of the image's packages, a patch of the image's PHP comes out, or the image itself is fixed.
 
 izartu is self-hosted, so keeping your PHP, MySQL and web server patched is part of running it safely. The supported
 versions of each are listed in the [README](README.md#requirements).
@@ -28,8 +28,8 @@ versions of each are listed in the [README](README.md#requirements).
 ## Verifying the image
 
 The container image on Docker Hub and GHCR is built by the [Container images](.github/workflows/container-images.yml)
-workflow, which [Alpine's fixes](.github/workflows/alpine-fixes.yml) also calls to rebuild it. Two workflows it calls
-sign with Sigstore:
+workflow, which [Container watch](.github/workflows/container-watch.yml) also calls to rebuild it. Two workflows that
+Container images calls sign with Sigstore:
 
 - [image-publish.yml](.github/workflows/image-publish.yml): the provenance of each publication and the SBOM of each
   platform's image.

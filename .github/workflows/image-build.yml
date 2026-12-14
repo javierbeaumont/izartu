@@ -132,7 +132,7 @@ jobs:
         with:
           script: await require('./.github/scripts/check-upgradable.js')({ exec })
 
-      # A rebuild in place, by hand or for Alpine's fixes.
+      # A rebuild in place, by hand or by the container watch.
       - name: Check the rebuild against the published image
         if: inputs.published
         env:

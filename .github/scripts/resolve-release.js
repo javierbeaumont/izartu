@@ -22,50 +22,9 @@
 // any other ref is refused. It is published as X.Y.Z, X.Y and latest, and its docker/compose.yaml has to name X.Y. The
 // packaging is one commit of main for the whole run, and PHP one version: the newest patch of the newest php-X.Y in the
 // packaging's docker/dev/.
-const { randomBytes } = require('node:crypto');
-const { SHA256, VERSION, capture, checkTag, compareVersions } = require('./commands.js');
+const { capture, checkTag, newestPhp, phpSeries } = require('./commands.js');
 
 const RELEASE = /^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$/;
-
-// The newest patch of PHP SERIES and its tar.xz's sha256 on php.net, as { version, sha256 }; a unique query bypasses
-// php.net's CDN cache.
-async function newestPhp(exec, series) {
-    const url = `https://www.php.net/releases/index.php?json&version=${series}&_=${randomBytes(8).toString('hex')}`;
-    const args = ['-fsS', '--retry', '3', '--connect-timeout', '10', '--max-time', '30', url];
-    let answer;
-
-    try {
-        answer = JSON.parse(await capture(exec, 'curl', args));
-    } catch (error) {
-        if (!(error instanceof SyntaxError)) {
-            throw error;
-        }
-    }
-
-    if (typeof answer !== 'object' || answer === null || Array.isArray(answer)) {
-        throw new Error('php.net answered no JSON object');
-    }
-
-    if ('error' in answer) {
-        throw new Error(`php.net: ${JSON.stringify(answer.error)}`);
-    }
-
-    const { version } = answer;
-
-    if (typeof version !== 'string' || !VERSION.test(version) || !version.startsWith(`${series}.`)) {
-        throw new Error(`php.net answered no patch of ${series}: '${version ?? ''}'`);
-    }
-
-    const file = `php-${version}.tar.xz`;
-    const sources = Array.isArray(answer.source) ? answer.source : [];
-    const sha256 = sources.find((source) => source?.filename === file)?.sha256;
-
-    if (typeof sha256 !== 'string' || !SHA256.test(sha256)) {
-        throw new Error(`php.net answered no sha256 of ${file}: '${sha256 ?? ''}'`);
-    }
-
-    return { version, sha256 };
-}
 
 module.exports = async ({ context, core, exec }) => {
     const git = async (...args) => (await capture(exec, 'git', args)).trim();
@@ -129,17 +88,7 @@ module.exports = async ({ context, core, exec }) => {
         throw new Error(`${tag}'s docker/compose.yaml names the image ${named}, not ${minor}`);
     }
 
-    const series = (await git('ls-tree', '--name-only', `${packaging}:docker/dev/`))
-        .split('\n')
-        .map((name) => name.match(/^php-(\d+\.\d+)$/)?.[1])
-        .filter(Boolean)
-        .sort(compareVersions)
-        .at(-1);
-
-    if (!series) {
-        throw new Error(`no php-X.Y in docker/dev/ at ${packaging}`);
-    }
-
+    const series = await phpSeries(exec, packaging);
     const php = await newestPhp(exec, series);
     const moved = [version, minor, 'latest'];
     const published = {};

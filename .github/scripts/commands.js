@@ -17,6 +17,11 @@
 //  You should have received a copy of the GNU Affero General Public License
 //  along with izartu. If not, see <https://www.gnu.org/licenses/>.
 
+const { randomBytes } = require('node:crypto');
+
+const SHA256 = /^[0-9a-f]{64}$/;
+const VERSION = /^\d+\.\d+\.\d+$/;
+
 // A command's output, kept out of the log, with its stderr printed; if it fails, an error with its stderr.
 async function capture(exec, command, args) {
     const { exitCode, stdout, stderr } = await exec.getExecOutput(command, args, {
@@ -38,6 +43,33 @@ async function inspect(exec, ref, field) {
     const format = `{{json .${field}}}`;
 
     return JSON.parse(await capture(exec, 'docker', ['buildx', 'imagetools', 'inspect', ref, '--format', format]));
+}
+
+// The images in INSPECTED, REF's field Image: one, or one per platform; it fails if there are none, as on null.
+function platformConfigs(ref, inspected) {
+    const images = inspected?.config ? [inspected] : Object.values(inspected ?? {});
+
+    if (images.length === 0) {
+        throw new Error(`${ref} is not an image`);
+    }
+
+    return images;
+}
+
+// The values of the label NAME on IMAGES, each once, null for an image without it.
+function labelValues(images, name) {
+    return [...new Set(images.map((image) => image.config?.Labels?.[name] ?? null))];
+}
+
+// The PHP version that every image of REF names in its label org.izartu.php.version.
+function imagePhp(ref, images) {
+    const values = labelValues(images, 'org.izartu.php.version');
+
+    if (values.length !== 1 || !VERSION.test(values[0] ?? '')) {
+        throw new Error(`${ref} has no single PHP version: '${values.map((value) => value ?? 'none').join(' ')}'`);
+    }
+
+    return values[0];
 }
 
 // The platform image of each per-platform index, as { index, digest, architecture }, beside its attestations, whose
@@ -66,14 +98,67 @@ async function checkPlatformImages(exec, indexes) {
     return images;
 }
 
-const SHA256 = /^[0-9a-f]{64}$/;
-const VERSION = /^\d+\.\d+\.\d+$/;
-
 // Below zero when VERSION is older than OTHER, zero when the same; both with the same number of parts.
 function compareVersions(version, other) {
     const [parts, otherParts] = [version, other].map((text) => text.split('.').map(Number));
 
     return parts.map((part, i) => part - otherParts[i]).find(Boolean) ?? 0;
+}
+
+// The image's PHP series, X.Y: the newest php-X.Y in docker/dev/ at COMMIT.
+async function phpSeries(exec, commit) {
+    const series = (await capture(exec, 'git', ['ls-tree', '--name-only', `${commit}:docker/dev/`]))
+        .split('\n')
+        .map((name) => name.match(/^php-(\d+\.\d+)$/)?.[1])
+        .filter(Boolean)
+        .sort(compareVersions)
+        .at(-1);
+
+    if (!series) {
+        throw new Error(`no php-X.Y in docker/dev/ at ${commit}`);
+    }
+
+    return series;
+}
+
+// The newest patch of PHP SERIES and its tar.xz's sha256 on php.net, as { version, sha256 }; a unique query bypasses
+// php.net's CDN cache.
+async function newestPhp(exec, series) {
+    const url = `https://www.php.net/releases/index.php?json&version=${series}&_=${randomBytes(8).toString('hex')}`;
+    const args = ['-fsS', '--retry', '3', '--connect-timeout', '10', '--max-time', '30', url];
+    let answer;
+
+    try {
+        answer = JSON.parse(await capture(exec, 'curl', args));
+    } catch (error) {
+        if (!(error instanceof SyntaxError)) {
+            throw error;
+        }
+    }
+
+    if (typeof answer !== 'object' || answer === null || Array.isArray(answer)) {
+        throw new Error('php.net answered no JSON object');
+    }
+
+    if ('error' in answer) {
+        throw new Error(`php.net: ${JSON.stringify(answer.error)}`);
+    }
+
+    const { version } = answer;
+
+    if (typeof version !== 'string' || !VERSION.test(version) || !version.startsWith(`${series}.`)) {
+        throw new Error(`php.net answered no patch of ${series}: '${version ?? ''}'`);
+    }
+
+    const file = `php-${version}.tar.xz`;
+    const sources = Array.isArray(answer.source) ? answer.source : [];
+    const sha256 = sources.find((source) => source?.filename === file)?.sha256;
+
+    if (typeof sha256 !== 'string' || !SHA256.test(sha256)) {
+        throw new Error(`php.net answered no sha256 of ${file}: '${sha256 ?? ''}'`);
+    }
+
+    return { version, sha256 };
 }
 
 // Fails if publishing VERSION, with the packaging at commit PACKAGING and PHP { version, sha256 }, as REF would move it
@@ -115,15 +200,8 @@ async function checkTag(exec, ref, version, packaging, php) {
 
     process.stderr.write(inspection.stderr);
 
-    // One image, or one per platform; null for what is no image.
-    const inspected = JSON.parse(inspection.stdout);
-    const images = inspected?.config ? [inspected] : Object.values(inspected ?? {});
-
-    if (images.length === 0) {
-        throw new Error(`${ref} is not an image`);
-    }
-
-    const label = (name) => [...new Set(images.map((platform) => platform.config?.Labels?.[name] ?? null))];
+    const images = platformConfigs(ref, JSON.parse(inspection.stdout));
+    const label = (name) => labelValues(images, name);
     const shown = (values) => values.map((value) => value ?? 'none').join(' ');
 
     const published = label('org.opencontainers.image.version');
@@ -140,16 +218,11 @@ async function checkTag(exec, ref, version, packaging, php) {
         throw new Error(`izartu ${version} is older than ${ref}'s ${published[0]}`);
     }
 
-    const publishedPhp = label('org.izartu.php.version');
-
-    if (publishedPhp.length !== 1 || !VERSION.test(publishedPhp[0] ?? '')) {
-        throw new Error(`${ref} has no single PHP version: '${shown(publishedPhp)}'`);
-    }
-
-    const phpDifference = compareVersions(php.version, publishedPhp[0]);
+    const publishedPhp = imagePhp(ref, images);
+    const phpDifference = compareVersions(php.version, publishedPhp);
 
     if (phpDifference < 0) {
-        throw new Error(`PHP ${php.version} is older than ${ref}'s ${publishedPhp[0]}`);
+        throw new Error(`PHP ${php.version} is older than ${ref}'s ${publishedPhp}`);
     }
 
     // Images published before the label have none.
@@ -160,7 +233,7 @@ async function checkTag(exec, ref, version, packaging, php) {
     }
 
     if (phpDifference === 0 && sha256s[0] !== null && sha256s[0] !== php.sha256) {
-        throw new Error(`${ref}'s PHP ${publishedPhp[0]} has the sha256 ${sha256s[0]}, not ${php.sha256}`);
+        throw new Error(`${ref}'s PHP ${publishedPhp} has the sha256 ${sha256s[0]}, not ${php.sha256}`);
     }
 
     // Images published before the label have none.
@@ -191,4 +264,15 @@ async function checkTag(exec, ref, version, packaging, php) {
     return true;
 }
 
-module.exports = { SHA256, VERSION, capture, checkPlatformImages, checkTag, compareVersions, inspect };
+module.exports = {
+    VERSION,
+    capture,
+    checkPlatformImages,
+    checkTag,
+    compareVersions,
+    imagePhp,
+    inspect,
+    newestPhp,
+    phpSeries,
+    platformConfigs,
+};

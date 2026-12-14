@@ -158,7 +158,8 @@ the newest patch of the newest PHP in `docker/dev/`.
 - **Run by hand on `main`**, the [Container images](.github/workflows/container-images.yml) workflow publishes the
   newest release if its tag's run did not, and otherwise rebuilds its image in place with the same code: a fix to the
   packaging reaches the image without a release.
-- **Daily**, a workflow starts that rebuild when Alpine has fixed one of the image's packages.
+- **Daily**, the [Container watch](.github/workflows/container-watch.yml) workflow starts that rebuild when Alpine has
+  fixed one of the image's packages or the newest patch of the newest PHP in `docker/dev/` is newer than the image's.
 
 ## License
 
