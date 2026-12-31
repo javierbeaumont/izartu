@@ -36,6 +36,7 @@ make deps    # install the dev dependencies (PHPUnit, PHPStan, PHP-CS-Fixer) int
 make hooks   # install the hooks, once
 make up      # start the app and the database in the background, at http://localhost:8080
 make check   # check the code and image, run the test tiers
+make image   # build izartu:candidate, the published image of the tracked files as they are
 make lint    # run the commit hooks on every file
 ```
 
@@ -43,8 +44,8 @@ The dev images come from [`docker/dev/`](docker/dev/), a directory per PHP and M
 `MYSQL_VERSION` choose, from the environment or `.env`, the newest by default. A dev database stays on its MySQL only
 with `MYSQL_VERSION` in `.env`: once a newer MySQL upgrades it, it may not start on the older one again.
 
-The image's own builds (`make up`, `make check-extensions`, `make check-layers` and the e2e test) compile the PHP of the
-image published as `latest`, which [`docker/latest-php.sh`](docker/latest-php.sh) reads on GHCR, unless
+The image's own builds (`make up`, `make image`, `make check-extensions`, `make check-layers` and the e2e test) compile
+the PHP of the image published as `latest`, which [`docker/latest-php.sh`](docker/latest-php.sh) reads on GHCR, unless
 `PHP_SOURCE_VERSION` and `PHP_SHA256` give another.
 
 ### Hooks

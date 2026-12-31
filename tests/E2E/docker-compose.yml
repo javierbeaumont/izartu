@@ -1,13 +1,5 @@
 services:
   app:
-    build:
-      args:
-        - PHP_SHA256
-        - PHP_SOURCE_VERSION
-      context: .
-      target: release
-      additional_contexts:
-        source: ${SOURCE:?the extracted release archive}
     image: ${IMAGE:?the image under test}
     # So the throwaway stack never clashes with a running dev stack.
     ports: !reset []

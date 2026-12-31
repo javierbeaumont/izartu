@@ -120,10 +120,7 @@ jobs:
 
       - name: Build the image from the release archive
         run: |
-          mkdir "$RUNNER_TEMP/source"
-          git archive HEAD | tar -x -C "$RUNNER_TEMP/source"
-          docker build --target release --build-context source="$RUNNER_TEMP/source" --build-arg PHP_SHA256 \
-            --build-arg PHP_SOURCE_VERSION -t izartu:candidate .
+          make image
           docker save -o "$RUNNER_TEMP/image.tar" izartu:candidate
 
       - name: Check the image's PHP label

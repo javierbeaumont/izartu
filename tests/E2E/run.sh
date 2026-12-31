@@ -35,34 +35,27 @@ E2E_EMAIL=e2e@izartu.test
 E2E_USERNAME=e2e
 E2E_PASSWORD=e2e-password
 
-SOURCE="$(mktemp -d)"
-export SOURCE
-
 compose() {
     docker compose -p "$PROJECT" --project-directory . --env-file /dev/null -f docker/compose.yaml \
         -f tests/E2E/docker-compose.yml "$@"
 }
 
-trap 'compose down -v; rm -rf "$SOURCE"' EXIT
+trap 'compose down -v' EXIT
 trap 'exit 1' INT TERM
 
-# The release archive of the tracked files, staged or not. `stash create` commits them without touching the tree or the
-# stash, and prints nothing when nothing changed; the identity is for CI's checkout, which has none.
-TREE="$(git -c user.name=e2e -c user.email=e2e@izartu.test stash create)"
-git archive "${TREE:-HEAD}" | tar -x -C "$SOURCE"
-
-# A given IMAGE is pulled if it is not local; a built one keeps Compose's default name.
+# A given IMAGE is pulled if it is not local; otherwise one is built on the cached system stage. Exported before the
+# build: the trap's `compose down` reads it.
 if [ -n "${IMAGE:-}" ]; then
-    BUILD=--no-build
+    export IMAGE
 else
-    IMAGE="$PROJECT-app"
-    BUILD=--build
+    export IMAGE="$PROJECT-app"
+    docker/image.sh --cached "$IMAGE"
 fi
-export IMAGE
 
 docker/dev-image.sh mysql
 docker/dev-image.sh php
-compose up -d "$BUILD" --wait app
+
+compose up -d --wait app
 
 printf '%s\n' "$E2E_EMAIL" "$E2E_USERNAME" "$E2E_PASSWORD" "$E2E_PASSWORD" owner |
     compose exec -T app php /var/www/izartu/private/cli/adduser.php

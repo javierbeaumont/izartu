@@ -40,9 +40,9 @@ RUN := docker/dev-image.sh php && $(COMPOSE) run --rm -T
 TOOL := $(RUN) --no-deps test
 PRE_COMMIT := uv run --locked --project tools/pre-commit pre-commit
 
-.PHONY: help up down build latest-php versions deps deps-update test test-unit test-integration test-e2e style fmt \
-	analyse check-require check-extensions check-layers check-rebuild upgradable validate audit audit-fix check user \
-	hooks lint check-secrets pre-commit-sync pre-commit-lock
+.PHONY: help up down build image latest-php versions deps deps-update test test-unit test-integration test-e2e style \
+	fmt analyse check-require check-extensions check-layers check-rebuild upgradable validate audit audit-fix check \
+	user hooks lint check-secrets pre-commit-sync pre-commit-lock
 
 help: ## list the targets
 	@grep -hE '^[a-z][a-z0-9-]*:.*##' $(MAKEFILE_LIST) | sed 's/:[^#]*## /\t/' | expand -t 18
@@ -56,6 +56,9 @@ down: ## stop the stack (the database volume survives)
 
 build: ## build the dev PHP image for PHP_VERSION (unset: the newest PHP)
 	docker/dev-image.sh php
+
+image: ## build the published image of the tracked files as they are (CANDIDATE, or else izartu:candidate)
+	$(LATEST_PHP) docker/image.sh "$(or $(CANDIDATE),izartu:candidate)"
 
 latest-php: ## print the PHP of the image published as latest, as build args
 	@docker/latest-php.sh
