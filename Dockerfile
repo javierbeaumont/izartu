@@ -114,10 +114,11 @@ FROM system AS base
 
 COPY docker/rootfs/ /
 
+# Before USER, so root owns it and www-data cannot replace the code it serves.
+WORKDIR /var/www/izartu
+
 # Numeric, so a runtime can check it is not root (Kubernetes' runAsNonRoot).
 USER 82:82
-
-WORKDIR /var/www/izartu
 
 EXPOSE 8080
 
