@@ -23,7 +23,7 @@ const globals = require('globals');
 module.exports = [
     js.configs.recommended,
     {
-        languageOptions: { ecmaVersion: 2021, sourceType: 'commonjs', globals: { ...globals.node } },
+        languageOptions: { sourceType: 'commonjs', globals: { ...globals.node } },
         rules: {
             'no-unused-vars': ['error', { caughtErrors: 'none' }],
             'no-var': 'error',
