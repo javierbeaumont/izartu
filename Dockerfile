@@ -151,8 +151,8 @@ FROM base AS release
 ARG PHP_SHA256
 ARG PHP_SOURCE_VERSION
 # The description's second line starts at the margin: a value keeps a continuation line's leading spaces.
-LABEL org.izartu.php.sha256=${PHP_SHA256} \
-      org.izartu.php.version=${PHP_SOURCE_VERSION} \
+LABEL org.izartu.php.sha256=${PHP_SHA256:?} \
+      org.izartu.php.version=${PHP_SOURCE_VERSION:?} \
       org.opencontainers.image.licenses=AGPL-3.0-or-later \
       org.opencontainers.image.description="Self-hosted bookmark manager based on tags, private by default. \
 nginx and PHP-FPM on Alpine."

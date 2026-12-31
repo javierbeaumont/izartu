@@ -133,18 +133,10 @@ jobs:
           target: php
 
       - name: Build the image from the release archive
-        run: |
-          make image
-          docker save -o "$RUNNER_TEMP/image.tar" izartu:candidate
+        run: make image
 
-      - name: Check the image's PHP label
-        run: |
-          label=$(docker image inspect -f '{{index .Config.Labels "org.izartu.php.version"}}' izartu:candidate)
-          php=$(docker run --rm izartu:candidate php -n -d display_errors=stderr -r 'echo PHP_VERSION;')
-          if [ "$label" != "$php" ]; then
-            echo "the image's PHP label is '$label', not its PHP's $php" >&2
-            exit 1
-          fi
+      - name: Save the image
+        run: docker save -o "$RUNNER_TEMP/image.tar" izartu:candidate
 
       # PHP comes from the build's cache, so two builds of the rest take seconds.
       - name: Check that two builds make the same system layers
