@@ -14,6 +14,7 @@ indent_size = 2
 # Recipes must be tab-indented.
 [Makefile]
 indent_style = tab
+tab_width = 4
 
 # Generated or minified: their line length is not ours.
 [{composer.lock,uv.lock,*.svg}]
