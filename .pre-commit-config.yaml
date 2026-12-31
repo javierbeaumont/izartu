@@ -1,5 +1,5 @@
 default_stages: [pre-commit]
-exclude: ^(vendor|\.dev)/
+exclude: ^vendor/
 repos:
   - repo: https://github.com/pre-commit/pre-commit-hooks
     rev: v6.0.0
@@ -38,6 +38,7 @@ repos:
         args: [--unsafe]
         files: ^(tests/E2E/)?docker-compose\.yml$
       - id: check-json
+      - id: check-toml
       - id: check-xml
       - id: check-illegal-windows-names
       # A BOM before `<?php` is output, which breaks headers and sessions.

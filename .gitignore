@@ -10,6 +10,3 @@
 
 # PHP-CS-Fixer cache
 /.php-cs-fixer.cache
-
-# Local scratch space
-/.dev/
