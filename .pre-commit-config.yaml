@@ -86,6 +86,7 @@ repos:
           - --comment-style=//
           - --insert-license-after-regex=^<\?php$
           - --detect-license-in-X-top-lines=25
+          - --allow-past-years
           - --no-extra-eol
       - id: insert-license
         name: Insert license in JavaScript
@@ -94,15 +95,23 @@ repos:
           - --license-filepath=tools/license-header.txt
           - --comment-style=//
           - --detect-license-in-X-top-lines=25
-          - --no-extra-eol
+          - --allow-past-years
       - id: insert-license
-        name: Insert license in shell scripts and the Makefile
-        files: (\.sh|^Makefile)$
+        name: Insert license in shell scripts and the root Makefile and Dockerfile
+        files: (\.sh|^Makefile|^Dockerfile)$
         args:
           - --license-filepath=tools/license-header.txt
           - --comment-style=#
           - --detect-license-in-X-top-lines=25
-          - --no-extra-eol
+          - --allow-past-years
+      - id: insert-license
+        name: Insert license in SQL
+        files: \.sql$
+        args:
+          - --license-filepath=tools/license-header.txt
+          - --comment-style=--
+          - --detect-license-in-X-top-lines=25
+          - --allow-past-years
       - id: insert-license
         name: Insert license in CSS
         files: \.css$
@@ -110,7 +119,7 @@ repos:
           - --license-filepath=tools/license-header.txt
           - --comment-style=/*| *| */
           - --detect-license-in-X-top-lines=25
-          - --no-extra-eol
+          - --allow-past-years
   - repo: https://github.com/pre-commit/mirrors-eslint
     rev: v10.15.0
     hooks:
