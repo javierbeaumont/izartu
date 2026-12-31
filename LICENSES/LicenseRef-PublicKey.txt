@@ -1,0 +1,2 @@
+Public OpenPGP keys of third parties, included only to verify what their owners sign. izartu claims no rights over them
+and grants none.

@@ -52,9 +52,9 @@ the PHP of the image published as `latest`, which [`docker/latest-php.sh`](docke
 
 The hooks ([`.pre-commit-config.yaml`](.pre-commit-config.yaml)) check:
 
-- **before each commit**: the code style, static analysis and the extensions the code calls; the licence headers;
-  spelling; the shell scripts, JavaScript, YAML, workflows and Dockerfile; whitespace and line length; and leaked
-  secrets, which `make check-secrets` also looks for in HEAD's history;
+- **before each commit**: the code style, static analysis and the extensions the code calls; licences and licence
+  headers; spelling; the shell scripts, JavaScript, YAML, TOML, JSON, XML, workflows and Dockerfile; whitespace and line
+  length; and leaked secrets, which `make check-secrets` also looks for in HEAD's history;
 - **before a push**, each when a file it reads changed: the three test tiers and the image's extensions and layers.
 
 ### Tests
@@ -165,4 +165,9 @@ the newest patch of the newest PHP in `docker/dev/`.
 ## License
 
 izartu is licensed under the GNU AGPL, version 3 or any later version, and contributions are accepted under the same
-terms. Every source file carries the [licence header](tools/license-header.txt); the hooks add it for you.
+terms. PHP, JavaScript, CSS, SQL and `.sh` files, the Makefile and the root Dockerfile carry the [licence
+header](tools/license-header.txt), which the hooks add for you.
+
+[`REUSE.toml`](REUSE.toml) declares every file's licence, as [REUSE](https://reuse.software) defines. Only a third-party
+file needs an entry of its own, with its copyright and licence; the licence's text in `LICENSES/`; and, if a hook would
+add izartu's header to it, an `exclude` in that hook. No hook notices a missing entry.

@@ -120,6 +120,10 @@ repos:
           - --comment-style=/*| *| */
           - --detect-license-in-X-top-lines=25
           - --allow-past-years
+  - repo: https://github.com/fsfe/reuse-tool
+    rev: v6.3.0
+    hooks:
+      - id: reuse
   - repo: https://github.com/pre-commit/mirrors-eslint
     rev: v10.15.0
     hooks:
