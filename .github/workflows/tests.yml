@@ -97,6 +97,31 @@ jobs:
         if: steps.docker.outputs.mysql-hit != 'true'
         run: docker save -o "$RUNNER_TEMP/dev-mysql.tar" "izartu-dev-mysql:$MYSQL_VERSION"
 
+  infrastructure:
+    name: Infrastructure
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Log in to Docker Hub and load the cached images
+        id: docker
+        uses: ./.github/actions/docker-images
+        with:
+          node: true
+          token: ${{ secrets.DOCKERHUB_PULL_TOKEN }}
+
+      - name: Run the infrastructure's tests
+        run: make test-infra
+
+      # Without a tag, it saves every tag of the image.
+      - name: Save the dev Node image
+        if: steps.docker.outputs.node-hit != 'true'
+        run: docker save -o "$RUNNER_TEMP/dev-node.tar" izartu-dev-node
+
   # The published image, built once for the jobs that test it, its system layers checked. A required check too: a job
   # skipped because one it needs failed passes as a check.
   image:

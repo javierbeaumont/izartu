@@ -51,12 +51,15 @@ updates:
       dev-images:
         patterns:
           - "*"
-    # Each directory is one PHP or MySQL version: only its digest moves.
+    # Each directory is one version: only its digest moves.
     ignore:
       - dependency-name: mysql
         update-types:
           - version-update:semver-major
           - version-update:semver-minor
+      - dependency-name: node
+        update-types:
+          - version-update:semver-major
       - dependency-name: php
         update-types:
           - version-update:semver-major

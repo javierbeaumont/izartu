@@ -11,6 +11,9 @@ inputs:
   mysql-version:
     description: The version of the dev MySQL image to load, or latest; none if empty.
     default: ''
+  node:
+    description: Whether to load the dev Node image.
+    default: 'false'
 
 outputs:
   php-hit:
@@ -19,6 +22,9 @@ outputs:
   mysql-hit:
     description: Whether the dev MySQL image came from the cache.
     value: ${{ steps.mysql.outputs.cache-hit }}
+  node-hit:
+    description: Whether the dev Node image came from the cache.
+    value: ${{ steps.node.outputs.cache-hit }}
 
 runs:
   using: composite
@@ -63,3 +69,16 @@ runs:
       if: steps.mysql.outputs.cache-hit == 'true'
       shell: bash
       run: docker load -i "$RUNNER_TEMP/dev-mysql.tar"
+
+    - name: Restore the dev Node image
+      id: node
+      if: inputs.node == 'true'
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ${{ runner.temp }}/dev-node.tar
+        key: dev-node-${{ env.NODE_HASH }}
+
+    - name: Load the dev Node image
+      if: steps.node.outputs.cache-hit == 'true'
+      shell: bash
+      run: docker load -i "$RUNNER_TEMP/dev-node.tar"

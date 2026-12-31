@@ -22,8 +22,8 @@
 const AUTH = 'https://auth.docker.io/token?service=registry.docker.io&scope=repository:ratelimitpreview/test:pull';
 const MANIFEST = 'https://registry-1.docker.io/v2/ratelimitpreview/test/manifests/latest';
 // The jobs of a push read the account's pulls at once. With an empty cache, Unit's 4 pull 2 images each, Integration's
-// 8 pull 3, and Image, E2E and Lint 3 each.
-const PUSH_PULLS = 41;
+// 8 pull 3, Image, E2E and Lint 3 each, and Infrastructure 1.
+const PUSH_PULLS = 42;
 
 // A HEAD request does not count as a pull. Without a ratelimit-remaining header, there is no limit.
 async function pullsLeft(authorization) {

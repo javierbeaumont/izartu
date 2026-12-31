@@ -35,14 +35,15 @@ so each command is defined once:
 make deps    # install the dev dependencies (PHPUnit, PHPStan, PHP-CS-Fixer) into vendor/, once
 make hooks   # install the hooks, once
 make up      # start the app and the database in the background, at http://localhost:8080
-make check   # check the code and image, run the test tiers
+make check   # check the code and image, run every test
 make image   # build izartu:candidate, the published image of the tracked files as they are
 make lint    # run the commit hooks on every file
 ```
 
 The dev images come from [`docker/dev/`](docker/dev/), a directory per PHP and MySQL version that `PHP_VERSION` and
-`MYSQL_VERSION` choose, from the environment or `.env`, the newest by default. A dev database stays on its MySQL only
-with `MYSQL_VERSION` in `.env`: once a newer MySQL upgrades it, it may not start on the older one again.
+`MYSQL_VERSION` choose, from the environment or `.env`, the newest by default; Node has one, the version that runs the
+workflows' JavaScript. A dev database stays on its MySQL only with `MYSQL_VERSION` in `.env`: once a newer MySQL
+upgrades it, it may not start on the older one again.
 
 The image's own builds (`make up`, `make image`, `make check-extensions`, `make check-layers` and the e2e test) compile
 the PHP of the image published as `latest`, which [`docker/latest-php.sh`](docker/latest-php.sh) reads on GHCR, unless
@@ -55,7 +56,8 @@ The hooks ([`.pre-commit-config.yaml`](.pre-commit-config.yaml)) check:
 - **before each commit**: the code style, static analysis and the extensions the code calls; licences and licence
   headers; spelling; the shell scripts, JavaScript, YAML, TOML, JSON, XML, workflows and Dockerfile; whitespace and line
   length; and leaked secrets, which `make check-secrets` also looks for in HEAD's history;
-- **before a push**, each when a file it reads changed: the three test tiers and the image's extensions and layers.
+- **before a push**, each when a file it reads changed: the three test tiers, the infrastructure's tests and the image's
+  extensions and layers.
 
 ### Tests
 
@@ -82,6 +84,13 @@ or
 make test-unit         # unit only; starts no database
 make test-integration  # integration only
 make test-e2e          # e2e only, on a throwaway stack
+```
+
+The infrastructure's tests ([`tests/Infrastructure/`](tests/Infrastructure/)) test the workflows' scripts
+([`.github/scripts/`](.github/scripts/)) with Node's own test runner.
+
+```sh
+make test-infra
 ```
 
 ### Static analysis and code style
@@ -140,6 +149,7 @@ Every pull request and every push to `main` runs workflows in [`.github/workflow
 
 - the unit tests on every supported PHP version, and the integration tests on each of them against MySQL 8.4 and 9.7;
 - one build of the image, with the e2e test and the extensions and layers checks;
+- the infrastructure's tests;
 - the commit hooks and a scan of the history for secrets;
 - CodeQL, which also runs weekly, on the workflows and the JavaScript.
 

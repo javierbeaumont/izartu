@@ -18,10 +18,10 @@
 #  You should have received a copy of the GNU Affero General Public License
 #  along with izartu. If not, see <https://www.gnu.org/licenses/>.
 
-# Builds the dev image of a test platform, php or mysql, from docker/dev/<platform>-<version>/ as
-# izartu-dev-<platform>:<version>. The version is PHP_VERSION or MYSQL_VERSION, or else latest: the newest there, also
-# tagged :latest, Compose's default. An image already labelled with the hash of that directory's files and this script
-# is not rebuilt, nor are its base images pulled. With --hash, it prints that hash instead.
+# Builds the dev image of <platform> from docker/dev/<platform>-<version>/ as izartu-dev-<platform>:<version>. The
+# version is PHP_VERSION or MYSQL_VERSION, or else latest: the newest there, also tagged :latest, Compose's default. An
+# image already labelled with the hash of that directory's files and this script is not rebuilt, nor are its base images
+# pulled. With --hash, it prints that hash instead.
 
 set -eu
 
@@ -30,7 +30,8 @@ cd "$(dirname "$0")/.."
 case "${1:-}" in
     php) version=${PHP_VERSION:-latest} ;;
     mysql) version=${MYSQL_VERSION:-latest} ;;
-    *) echo "usage: $0 php|mysql [--hash]" >&2; exit 2 ;;
+    node) version=latest ;;
+    *) echo "usage: $0 php|mysql|node [--hash]" >&2; exit 2 ;;
 esac
 
 newest=$(for dir in docker/dev/"$1"-*; do echo "${dir#docker/dev/"$1"-}"; done | sort -V | tail -n 1)
@@ -46,7 +47,7 @@ want=$(printf '%s\n' "$files" | LC_ALL=C sort -u | xargs cat docker/dev-image.sh
 case "${2:-}" in
     "") ;;
     --hash) echo "$want"; exit 0 ;;
-    *) echo "usage: $0 php|mysql [--hash]" >&2; exit 2 ;;
+    *) echo "usage: $0 php|mysql|node [--hash]" >&2; exit 2 ;;
 esac
 
 have=$(docker image inspect -f '{{index .Config.Labels "izartu.dev"}}' "$tag" 2>/dev/null || true)

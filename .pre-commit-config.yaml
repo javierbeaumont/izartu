@@ -163,10 +163,10 @@ repos:
         name: composer-require-checker
         entry: make check-require
         language: system
-        files: (\.php|^composer(-require-checker)?\.json|^docker/dev/[^/]+/(Dockerfile|composer\.(json|lock)))$
+        files: (\.php|^composer(-require-checker)?\.json|^docker/dev/php-[^/]+/(Dockerfile|composer\.(json|lock)))$
         pass_filenames: false
-  # The tests need the database or a whole stack, and the image's checks need builds that may compile PHP, so they wait
-  # until push and commits stay fast.
+  # The tests need the database, a whole stack or an image of their own, and the image's checks need builds that may
+  # compile PHP, so they wait until push and commits stay fast.
   - repo: local
     hooks:
       - id: check-extensions
@@ -203,7 +203,7 @@ repos:
             ^docker-compose\.yml|
             ^docker/.*\.sh|
             ^docker/compose\.yaml|
-            ^docker/dev/.*|
+            ^docker/dev/(mysql|php)-.*|
             ^Dockerfile|
             ^Makefile|
             ^phpunit\.xml|
@@ -211,11 +211,18 @@ repos:
           )$
         pass_filenames: false
         stages: [pre-push]
+      - id: test-infra
+        name: the infrastructure's tests
+        entry: make test-infra
+        language: system
+        files: ^(\.github/scripts/.*|docker/dev-image\.sh|docker/dev/node-.*|Makefile|tests/Infrastructure/.*)$
+        pass_filenames: false
+        stages: [pre-push]
       # Non-PHP changes can break the app too.
       - id: e2e
         name: e2e
         entry: make test-e2e
         language: system
-        exclude: \.md$
+        exclude: (\.md$|^docker/dev/node-|^tests/Infrastructure/)
         pass_filenames: false
         stages: [pre-push]

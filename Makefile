@@ -41,9 +41,9 @@ RUN := docker/dev-image.sh php && $(COMPOSE) run --rm -T
 TOOL := $(RUN) --no-deps test
 PRE_COMMIT := uv run --locked --project tools/pre-commit pre-commit
 
-.PHONY: help up down build image latest-php versions deps deps-update test test-unit test-integration test-e2e style \
-	fmt analyse check-require check-extensions check-layers check-rebuild upgradable validate audit audit-fix check \
-	user hooks lint check-secrets pre-commit-sync pre-commit-lock
+.PHONY: help up down build image latest-php versions deps deps-update test test-unit test-integration test-e2e \
+	test-infra style fmt analyse check-require check-extensions check-layers check-rebuild upgradable validate audit \
+	audit-fix check user hooks lint check-secrets pre-commit-sync pre-commit-lock
 
 help: ## list the targets
 	@grep -hE '^[a-z][a-z0-9-]*:.*##' $(MAKEFILE_LIST) | sed 's/:[^#]*## /\t/' | expand -t 18
@@ -64,11 +64,12 @@ image: ## build the published image of the tracked files as they are (CANDIDATE,
 latest-php: ## print the PHP of the image published as latest, as build args
 	@docker/latest-php.sh
 
-versions: ## print the resolved PHP_VERSION, MYSQL_VERSION and their dev images' hashes as an env file
+versions: ## print the resolved PHP_VERSION, MYSQL_VERSION and the dev images' hashes as an env file
 	@echo "PHP_VERSION=$(PHP_VERSION)"
 	@hash=$$(docker/dev-image.sh php --hash) && echo "PHP_HASH=$$hash"
 	@echo "MYSQL_VERSION=$(MYSQL_VERSION)"
 	@hash=$$(docker/dev-image.sh mysql --hash) && echo "MYSQL_HASH=$$hash"
+	@hash=$$(docker/dev-image.sh node --hash) && echo "NODE_HASH=$$hash"
 
 deps: ## install the dev dependencies from the lock file
 	$(TOOL) composer install
@@ -89,6 +90,12 @@ test-integration: ## run the integration tests (MySQL, filesystem)
 
 test-e2e: ## run the end-to-end test on a throwaway stack
 	$(if $(IMAGE),,$(LATEST_PHP)) tests/E2E/run.sh
+
+# The tests by name: given a pattern, node passes when it finds none, as where Docker cannot see the clone.
+test-infra: ## run the infrastructure's tests (the workflows' scripts)
+	docker/dev-image.sh node
+	docker run --rm --init --network none --volume "$(CURDIR):/izartu:ro" --workdir /izartu izartu-dev-node \
+		node --test $(or $(wildcard tests/Infrastructure/*/*.test.js),$(error no tests in tests/Infrastructure))
 
 # php-cs-fixer warns, here and in fmt, that it runs on a newer PHP than composer.json's floor: its locked dependencies
 # do not install on the floor, and CI runs the tests on every supported version.
@@ -138,7 +145,7 @@ audit-fix: ## update the lock file's packages with known vulnerabilities, within
 	$(TOOL) composer update --minimal-changes --no-install
 	$(MAKE) audit
 
-check: style analyse check-require check-extensions check-layers test ## check the code and image, run the test tiers
+check: style analyse check-require check-extensions check-layers test test-infra ## check code and image, run every test
 
 user: ## create a user (interactive)
 	$(COMPOSE) exec app php /var/www/izartu/private/cli/adduser.php
