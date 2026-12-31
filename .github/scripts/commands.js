@@ -225,26 +225,20 @@ async function checkTag(exec, ref, version, packaging, php) {
         throw new Error(`PHP ${php.version} is older than ${ref}'s ${publishedPhp}`);
     }
 
-    // Images published before the label have none.
     const sha256s = label('org.izartu.php.sha256');
 
-    if (sha256s.length !== 1) {
+    if (sha256s.length !== 1 || !SHA256.test(sha256s[0] ?? '')) {
         throw new Error(`${ref} has no single sha256 of its PHP: '${shown(sha256s)}'`);
     }
 
-    if (phpDifference === 0 && sha256s[0] !== null && sha256s[0] !== php.sha256) {
+    if (phpDifference === 0 && sha256s[0] !== php.sha256) {
         throw new Error(`${ref}'s PHP ${publishedPhp} has the sha256 ${sha256s[0]}, not ${php.sha256}`);
     }
 
-    // Images published before the label have none.
     const packagings = label('org.izartu.packaging');
 
-    if (packagings.length !== 1 || (packagings[0] !== null && !/^[0-9a-f]{40}$/.test(packagings[0]))) {
+    if (packagings.length !== 1 || !/^[0-9a-f]{40}$/.test(packagings[0] ?? '')) {
         throw new Error(`${ref} has no single packaging commit: '${shown(packagings)}'`);
-    }
-
-    if (packagings[0] === null) {
-        return true;
     }
 
     const ancestry = await exec.getExecOutput('git', ['merge-base', '--is-ancestor', packagings[0], commit], {

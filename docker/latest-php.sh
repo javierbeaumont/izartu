@@ -42,11 +42,6 @@ fi
 VERSION="${labels% *}"
 SHA256="${labels#* }"
 
-# Published before its sha256 label.
-if [ -z "$SHA256" ] && [ "$VERSION" = 8.5.12 ]; then
-    SHA256=08bc2eba2a588654ade1357174aa646b761556c862dda0678345ee29ed481209
-fi
-
 if ! printf '%s\n' "$VERSION" | grep -Eqx '[0-9]+\.[0-9]+\.[0-9]+'; then
     echo "$IMAGE: no PHP version in its label org.izartu.php.version: '$VERSION'" >&2
     exit 1
