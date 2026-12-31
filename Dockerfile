@@ -33,7 +33,7 @@ ADD --checksum=sha256:${PHP_SHA256:?} \
 # The signature by wget: an ADD without a checksum would fetch it on every build, cached or not.
 RUN --mount=type=bind,source=docker/php-keys.asc,target=/php-keys.asc \
     apk add --no-cache gpg gpgv \
- && wget -q -O /php.tar.xz.asc "https://www.php.net/distributions/php-${PHP_SOURCE_VERSION}.tar.xz.asc" \
+ && wget -O /php.tar.xz.asc "https://www.php.net/distributions/php-${PHP_SOURCE_VERSION}.tar.xz.asc" \
  && gpg --dearmor < /php-keys.asc > /php-keys.gpg \
  && gpgv --keyring /php-keys.gpg /php.tar.xz.asc /php.tar.xz \
  && tar -xf /php.tar.xz -C /tmp "php-${PHP_SOURCE_VERSION}/main/php_version.h" \

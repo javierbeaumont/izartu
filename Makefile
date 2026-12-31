@@ -33,7 +33,8 @@ override PHP_VERSION := $(call platform,php,$(PHP_VERSION))
 override MYSQL_VERSION := $(call platform,mysql,$(MYSQL_VERSION))
 # The image's builds take the environment's PHP, or else the published image's, read by the recipe: offline, only a
 # build fails.
-LATEST_PHP := $(if $(and $(PHP_SOURCE_VERSION),$(PHP_SHA256)),,php="$$(docker/latest-php.sh)" && export $$php;)
+LATEST_PHP = $(if $(and $(PHP_SOURCE_VERSION),$(PHP_SHA256)),,$(if $(or $(PHP_SOURCE_VERSION),$(PHP_SHA256)), \
+	$(error PHP_SOURCE_VERSION and PHP_SHA256 go together),php="$$(docker/latest-php.sh)" && export $$php;))
 # No TTY: pre-commit gives hooks no terminal on stdin, which older Compose versions do not detect.
 RUN := docker/dev-image.sh php && $(COMPOSE) run --rm -T
 # Only the integration tests need the database, so no tool starts it.

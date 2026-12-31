@@ -40,7 +40,7 @@ fail() {
 }
 
 csrf() {
-    curl -sf -b "$JAR" -c "$JAR" "$1" | sed -n 's/.*name="csrf" value="\([^"]*\)".*/\1/p' | head -n1
+    curl -sSf -b "$JAR" -c "$JAR" "$1" | sed -n 's/.*name="csrf" value="\([^"]*\)".*/\1/p' | head -n1
 }
 
 echo "1/4 home is up"
@@ -58,8 +58,9 @@ echo "2/4 log in"
 TOKEN="$(csrf "$BASE_URL/login")"
 [ -n "$TOKEN" ] || fail "no CSRF token on /login"
 
-LOCATION="$(curl -sf -b "$JAR" -c "$JAR" -o /dev/null -w '%{redirect_url}' \
-    -d "csrf=$TOKEN&email=$SMOKE_EMAIL&password=$SMOKE_PASSWORD" "$BASE_URL/login")"
+LOCATION="$(curl -sSf -b "$JAR" -c "$JAR" -o /dev/null -w '%{redirect_url}' \
+    -d "csrf=$TOKEN&email=$SMOKE_EMAIL&password=$SMOKE_PASSWORD" "$BASE_URL/login")" \
+    || fail "the login request failed"
 case "$LOCATION" in
     */user/"$SMOKE_USERNAME") ;;
     *) fail "login did not land on /user/$SMOKE_USERNAME (got '$LOCATION')" ;;
@@ -67,12 +68,12 @@ esac
 
 echo "3/4 the session stays logged in"
 
-curl -sf -b "$JAR" -c "$JAR" "$BASE_URL/user/$SMOKE_USERNAME?add" | grep -q 'name="title"' \
+curl -sSf -b "$JAR" -c "$JAR" "$BASE_URL/user/$SMOKE_USERNAME?add" | grep 'name="title"' \
     || fail "no add form on /user/$SMOKE_USERNAME?add: the session did not survive the login"
 
 echo "4/4 an encoded slash in a tag URL reaches the app"
 
 # Regression: Apache refuses %2F in a path unless AllowEncodedSlashes allows it, so a tag with a slash linked to a 404.
-curl -sf -o /dev/null "$BASE_URL/tag/ci%2Fcd" || fail "/tag/ci%2Fcd did not reach the app"
+curl -sSf -o /dev/null "$BASE_URL/tag/ci%2Fcd" || fail "/tag/ci%2Fcd did not reach the app"
 
 echo "SMOKE OK"

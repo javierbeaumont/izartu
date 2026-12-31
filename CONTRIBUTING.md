@@ -46,7 +46,7 @@ with `MYSQL_VERSION` in `.env`: once a newer MySQL upgrades it, it may not start
 
 The image's own builds (`make up`, `make image`, `make check-extensions`, `make check-layers` and the e2e test) compile
 the PHP of the image published as `latest`, which [`docker/latest-php.sh`](docker/latest-php.sh) reads on GHCR, unless
-`PHP_SOURCE_VERSION` and `PHP_SHA256` give another.
+the environment sets both `PHP_SOURCE_VERSION` and `PHP_SHA256`.
 
 ### Hooks
 

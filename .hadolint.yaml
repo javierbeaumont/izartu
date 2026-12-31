@@ -1,4 +1,6 @@
-# apk and apt packages stay unpinned, so every build takes the distribution's fixes.
 ignored:
+  # apk and apt packages stay unpinned, so every build takes the distribution's fixes.
   - DL3008
   - DL3018
+  # Alpine's wget has no progress option.
+  - DL3047

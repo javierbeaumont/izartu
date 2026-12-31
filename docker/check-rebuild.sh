@@ -36,8 +36,8 @@ WORK="$(mktemp -d)"
 PULLED=
 CONTAINERS=
 
-trap '[ -z "$CONTAINERS" ] || docker rm -f $CONTAINERS >/dev/null 2>&1 || true
-    [ -z "$PULLED" ] || docker rmi "$PULLED" >/dev/null 2>&1 || true
+trap '[ -z "$CONTAINERS" ] || docker rm -f $CONTAINERS || true
+    [ -z "$PULLED" ] || docker rmi "$PULLED" 2>/dev/null || true
     rm -rf "$WORK"' EXIT
 trap 'exit 1' INT TERM
 
@@ -58,7 +58,7 @@ if [ -z "$DIGEST" ]; then
     exit 1
 fi
 PULLED="${PUBLISHED%:*}@$DIGEST"
-docker pull --quiet "$PULLED" >/dev/null
+docker pull "$PULLED"
 
 # An image's code, copied out and listed by the rebuilt image's tools, so both lists come out alike. Only a file's time
 # is listed: the extraction sets the others'.

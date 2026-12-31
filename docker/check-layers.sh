@@ -29,7 +29,7 @@ cd "$(dirname "$0")/.."
 TAG="izartu-check-layers:$$"
 WORK="$(mktemp -d)"
 
-trap 'docker rmi -f "$TAG-a" "$TAG-b" >/dev/null 2>&1 || true; rm -rf "$WORK"' EXIT
+trap 'docker rmi -f "$TAG-a" "$TAG-b" 2>/dev/null || true; rm -rf "$WORK"' EXIT
 trap 'exit 1' INT TERM
 
 for build in a b; do
