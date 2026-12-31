@@ -118,6 +118,20 @@ jobs:
       - name: Take the published image's PHP
         run: make -s latest-php >> "$GITHUB_ENV"
 
+      # `load`: a cache hit alone leaves PHP's layers in GitHub's cache, out of reach of the next steps' builds.
+      - name: Build the image's PHP with GitHub's cache
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          build-args: |
+            PHP_SHA256=${{ env.PHP_SHA256 }}
+            PHP_SOURCE_VERSION=${{ env.PHP_SOURCE_VERSION }}
+          cache-from: type=gha,scope=php
+          cache-to: type=gha,ignore-error=true,mode=max,scope=php
+          context: .
+          load: true
+          tags: izartu-php
+          target: php
+
       - name: Build the image from the release archive
         run: |
           make image
