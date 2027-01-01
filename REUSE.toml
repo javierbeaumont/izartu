@@ -3,7 +3,7 @@ version = 1
 # izartu's own files.
 [[annotations]]
 path = "**"
-SPDX-FileCopyrightText = "2011-2026 Javier Beaumont <noreply@javier.beaumont.eus>"
+SPDX-FileCopyrightText = "2011-2027 Javier Beaumont <noreply@javier.beaumont.eus>"
 SPDX-License-Identifier = "AGPL-3.0-or-later"
 
 # Adapted from the Contributor Covenant 3.0.
