@@ -29,10 +29,14 @@
 ini_set('display_errors', '0');
 ini_set('log_errors', '1');
 
+// The arguments in a failure's trace may be what a user typed.
+ini_set('zend.exception_ignore_args', '1');
+
 require_once dirname(__DIR__) . '/private/bootstrap.php';
 
 if (DEBUG) {
     ini_set('display_errors', 'stdout');
+    ini_set('zend.exception_ignore_args', '0');
     error_reporting(E_ALL);
 }
 

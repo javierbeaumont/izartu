@@ -55,7 +55,7 @@ class Auth
      * @param string $password Plain password typed at login.
      * @return bool True if the credentials are valid, and still are once the user is logged in.
      */
-    public static function attempt(string $email, string $password): bool
+    public static function attempt(string $email, #[\SensitiveParameter] string $password): bool
     {
         $users = new User();
         $user = $users->findByEmail(strtolower(trim($email)));
@@ -99,7 +99,7 @@ class Auth
      * @return bool True only for an existing user whose hash the password matches.
      * @phpstan-assert-if-true !null $user
      */
-    protected static function verify(?array $user, string $password): bool
+    protected static function verify(?array $user, #[\SensitiveParameter] string $password): bool
     {
         $hash = $user['hash'] ?? self::dummyHash();
 

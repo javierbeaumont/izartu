@@ -408,10 +408,11 @@ has it stamped in, and a clone reads it from its git metadata, even kept outside
 (`git clone --separate-git-dir`) as long as the web server can read it. Set it for a deploy that has neither; failing
 all three, the footer links to the repository root.
 
-`DEBUG=1` turns on debug mode: PHP's errors and the cause of a failed request on the page, a `Server-Timing` response
-header with the request's metrics (PHP time, database time and query count, peak memory), which the browser's devtools
-show in the network panel, and a collapsible panel at the bottom of every page that times each query and flags the
-repeated ones. It shows errors to every visitor, so keep it off on a public instance.
+`DEBUG=1` turns on debug mode: PHP's errors and the cause of a failed request on the page, with the arguments of its
+function calls (passwords hidden), a `Server-Timing` response header with the request's metrics (PHP time, database time
+and query count, peak memory), which the browser's devtools show in the network panel, and a collapsible panel at the
+bottom of every page that times each query and flags the repeated ones. It shows errors to every visitor, so keep it off
+on a public instance.
 
 ### With Docker
 
@@ -504,8 +505,9 @@ directory lets it list them (Debian's `/var/lib/php/sessions` does not). A `sess
 ## Errors and logs
 
 A request that fails because the database is unreachable or behind the code answers 503 with `Retry-After`; any other
-failure answers 500. The cause goes to PHP's error log, and debug mode shows it on the page too, unless the app fails to
-start (a `TIMEZONE` PHP does not know): that page is empty.
+failure answers 500. The cause goes to PHP's error log, without the arguments of its function calls, which may be what a
+user typed. Debug mode keeps them, except passwords, and shows the cause on the page too, unless the app fails to start
+(a `TIMEZONE` PHP does not know): that page is empty.
 
 ### With Docker
 

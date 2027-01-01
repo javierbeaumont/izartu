@@ -51,6 +51,7 @@ final class FailurePageTest extends TestCase
         $this->assertStringContainsString('<h2>Not available</h2>', $body);
         $this->assertStringNotContainsString('DatabaseUnavailable', $body);
         $this->assertStringContainsString('DatabaseUnavailable', $logged);
+        $this->assertStringContainsString('View::render()', $logged, 'the trace has no arguments');
     }
 
     public function testADatabaseBehindTheCodeAnswers503AndTellsTheOperatorInTheLog(): void
@@ -93,6 +94,7 @@ final class FailurePageTest extends TestCase
         [, $body] = $this->request(['DB_PORT' => '1', 'DEBUG' => '1']);
 
         $this->assertStringContainsString('DatabaseUnavailable', $body);
+        $this->assertStringContainsString(htmlspecialchars("View::render('home', "), $body);
     }
 
     /**

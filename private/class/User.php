@@ -42,13 +42,19 @@ class User extends Crud
      * @param string $role One of `self::ROLES`.
      * @return array<string, string> Error message per invalid field; empty if valid.
      */
-    public static function validate(string $email, string $username, string $password, string $role): array
-    {
+    public static function validate(
+        string $email,
+        string $username,
+        #[\SensitiveParameter]
+        string $password,
+        string $role,
+    ): array {
         $errors = [];
 
         if (!filter_var($email, FILTER_VALIDATE_EMAIL) || mb_strlen($email) > 255) {
             $errors['email'] = 'A valid email address (max 255 characters) is required.';
         }
+
         // Reserved first: `me` is too short for the format rule, which would
         // otherwise mask the real reason.
         if (in_array(strtolower($username), self::RESERVED, true)) {
@@ -56,10 +62,13 @@ class User extends Crud
         } elseif (!preg_match('/^[A-Za-z0-9_-]{3,32}$/', $username)) {
             $errors['username'] = 'Username must be 3-32 characters of letters, digits, "_" or "-".';
         }
+
         $error = self::passwordError($password);
+
         if ($error !== null) {
             $errors['password'] = $error;
         }
+
         if (!in_array($role, self::ROLES, true)) {
             $errors['role'] = 'Role must be one of: ' . implode(', ', self::ROLES) . '.';
         }
@@ -73,7 +82,7 @@ class User extends Crud
      * @param string $password Plain password (checked before hashing).
      * @return string|null The error message, or null for an acceptable password.
      */
-    public static function passwordError(string $password): ?string
+    public static function passwordError(#[\SensitiveParameter] string $password): ?string
     {
         return mb_strlen($password) < 8 ? 'Password must be at least 8 characters.' : null;
     }

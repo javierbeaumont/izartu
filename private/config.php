@@ -84,6 +84,6 @@ define('TIMEZONE', env('TIMEZONE', date_default_timezone_get()));
 
 /**
  * Debug mode (off by default; `1`/`true`/`on`/`yes` enable it): PHP's errors and the cause of a failed request on the
- * page, the Server-Timing header and the query panel.
+ * page, with its calls' arguments (passwords hidden), the Server-Timing header and the query panel.
  */
 define('DEBUG', filter_var(env('DEBUG'), FILTER_VALIDATE_BOOL));
