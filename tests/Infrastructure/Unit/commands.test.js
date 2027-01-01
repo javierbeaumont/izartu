@@ -31,41 +31,10 @@ const {
     phpSeries,
     platformConfigs,
 } = require('../../../.github/scripts/commands.js');
+const { fakeExec } = require('./fakes.js');
 
 const REF = 'ghcr.io/o/r:latest';
 const INSPECT_IMAGE = `docker buildx imagetools inspect ${REF} --format '{{json .Image}}'`;
-
-// Answers each command in ANSWERS and refuses any other; there, an argument with spaces is quoted and a random query is
-// RANDOM. As in @actions/exec, a failure throws unless the options ignore it, and the output goes to the log unless
-// they silence it.
-function fakeExec(answers) {
-    const exec = {
-        commands: [],
-        log: '',
-        getExecOutput: async (tool, args, options = {}) => {
-            const quoted = args.map((arg) => (arg.includes(' ') ? `'${arg}'` : arg));
-            const command = [tool, ...quoted].join(' ');
-            const answer = answers[command.replace(/&_=[0-9a-f]{16}$/, '&_=RANDOM')];
-
-            assert.ok(answer, `unexpected command: ${command}`);
-
-            const { stdout = '', stderr = '', exitCode = 0 } = answer;
-            exec.commands.push(command);
-
-            if (!options.silent) {
-                exec.log += stdout + stderr;
-            }
-
-            if (exitCode !== 0 && !options.ignoreReturnCode) {
-                throw new Error(`The process '${tool}' failed with exit code ${exitCode}`);
-            }
-
-            return { stdout, stderr, exitCode };
-        },
-    };
-
-    return exec;
-}
 
 function image(labels) {
     return { config: { Labels: labels } };

@@ -60,12 +60,17 @@ module.exports = async ({ context, core, exec }) => {
         packaging = await git('rev-parse', 'origin/main');
     }
 
-    const status = await exec.exec('git', ['merge-base', '--is-ancestor', `refs/tags/${tag}`, packaging], {
+    const ancestry = await exec.getExecOutput('git', ['merge-base', '--is-ancestor', `refs/tags/${tag}`, packaging], {
         ignoreReturnCode: true,
     });
 
-    if (status !== 0) {
+    // 1 is "not an ancestor"; any other failure is git's own error.
+    if (ancestry.exitCode === 1) {
         throw new Error(`refusing to publish tag ${tag}: main does not have its commit; push main, then run by hand`);
+    }
+
+    if (ancestry.exitCode !== 0) {
+        throw new Error(`${tag}'s commit: git merge-base failed with ${ancestry.exitCode}: ${ancestry.stderr.trim()}`);
     }
 
     const commit = await git('rev-parse', `refs/tags/${tag}^{commit}`);
