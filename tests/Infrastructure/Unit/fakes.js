@@ -20,9 +20,10 @@
 const assert = require('node:assert/strict');
 const { setImmediate } = require('node:timers/promises');
 
-// The `exec` of actions/github-script. Answers each command in ANSWERS, after its `run` if it has one, and refuses any
-// other; there, an argument with spaces is quoted and a random query is RANDOM. As in @actions/exec, a command takes
-// time, a failure throws unless the options ignore it, and the output goes to the log unless they silence it.
+// The `exec` of actions/github-script. Answers each command in ANSWERS, after calling its `run`, if any, with the
+// options, and refuses any other; there, an argument with spaces is quoted and a random query is RANDOM. As in
+// @actions/exec, a command takes time, a failure throws unless the options ignore it, and the output goes to the log
+// unless they silence it.
 function fakeExec(answers) {
     const exec = {
         commands: [],
@@ -37,7 +38,7 @@ function fakeExec(answers) {
             const { stdout = '', stderr = '', exitCode = 0, run = () => {} } = answer;
             await setImmediate();
             exec.commands.push(command);
-            run();
+            run(options);
 
             if (!options.silent) {
                 exec.log += stdout + stderr;

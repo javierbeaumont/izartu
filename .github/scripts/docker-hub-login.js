@@ -17,8 +17,8 @@
 //  You should have received a copy of the GNU Affero General Public License
 //  along with izartu. If not, see <https://www.gnu.org/licenses/>.
 
-// Logs in to Docker Hub unless the account has fewer pulls left than a push makes and than the runner's IP. Without a
-// token, or if the login fails, pulls are anonymous.
+// Logs in to Docker Hub unless the account has fewer pulls left than a push makes and than the runner's IP; if either
+// limit cannot be read, it logs in. Without a token, or if the login fails, pulls are anonymous.
 const AUTH = 'https://auth.docker.io/token?service=registry.docker.io&scope=repository:ratelimitpreview/test:pull';
 const MANIFEST = 'https://registry-1.docker.io/v2/ratelimitpreview/test/manifests/latest';
 // The jobs of a push read the account's pulls at once. With an empty cache, Unit's 4 pull 2 images each, Integration's
@@ -27,24 +27,37 @@ const PUSH_PULLS = 42;
 
 // A HEAD request does not count as a pull. Without a ratelimit-remaining header, there is no limit.
 async function pullsLeft(authorization) {
-    const auth = await fetch(AUTH, authorization ? { headers: { authorization } } : {});
+    const signal = AbortSignal.timeout(10_000);
+    const auth = await fetch(AUTH, { headers: authorization ? { authorization } : {}, signal });
+
     if (!auth.ok) {
         throw new Error(`auth.docker.io answered ${auth.status}`);
     }
+
     const { token } = await auth.json();
-    const head = await fetch(MANIFEST, { method: 'HEAD', headers: { authorization: `Bearer ${token}` } });
+    const head = await fetch(MANIFEST, { method: 'HEAD', headers: { authorization: `Bearer ${token}` }, signal });
+
     if (head.status === 429) {
         return 0;
     }
+
     if (!head.ok) {
         throw new Error(`registry-1.docker.io answered ${head.status}`);
     }
-    const left = head.headers.get('ratelimit-remaining');
-    return left === null ? Infinity : parseInt(left, 10);
+
+    const limit = head.headers.get('ratelimit-remaining');
+    const left = limit === null ? Infinity : parseInt(limit, 10);
+
+    if (Number.isNaN(left)) {
+        throw new Error(`registry-1.docker.io gave ratelimit-remaining '${limit}'`);
+    }
+
+    return left;
 }
 
 module.exports = async ({ core, exec }) => {
     const { DOCKERHUB_TOKEN: token, DOCKERHUB_USERNAME: username } = process.env;
+
     if (!token) {
         return;
     }
@@ -53,18 +66,22 @@ module.exports = async ({ core, exec }) => {
         const basic = `Basic ${Buffer.from(`${username}:${token}`).toString('base64')}`;
         const [account, anonymous] = await Promise.all([pullsLeft(basic), pullsLeft()]);
         core.info(`Docker Hub pulls left: ${account} for ${username}, ${anonymous} for this runner's IP.`);
+
         if (account < PUSH_PULLS && anonymous > account) {
             core.info('Pulls are anonymous.');
             return;
         }
     } catch (error) {
-        core.warning(`Docker Hub's pull limits could not be read: ${error.message}.`);
+        // Of a network failure, fetch's message says only "fetch failed".
+        const code = error.cause?.code ? ` (${error.cause.code})` : '';
+        core.warning(`Docker Hub's pull limits could not be read: ${error.message}${code}.`);
     }
 
     const status = await exec.exec('docker', ['login', '--username', username, '--password-stdin'], {
         input: Buffer.from(token),
         ignoreReturnCode: true,
     });
+
     if (status !== 0) {
         core.warning('The Docker Hub login failed; pulls are anonymous.');
     }
