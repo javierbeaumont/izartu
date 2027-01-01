@@ -36,9 +36,12 @@ $tagsByBookmark = $model->tagsFor(array_column($bookmarks, 'id'));
           <div class="filter-head">
             <span class="section-title">Tagged</span>
 <?php foreach ($tagNames as $name): ?>
-<?php $rest = array_values(array_diff($tagNames, [$name])); ?>
+<?php
+    $rest = array_diff($tagNames, [$name]);
+    $restUrl = $rest ? 'tag/' . implode(',', array_map('rawurlencode', $rest)) : '.';
+    ?>
             <span class="chip filter-chip"><?php echo htmlspecialchars($name); ?><a class="x"
-              href="<?php echo $rest ? 'tag/' . implode(',', array_map('rawurlencode', $rest)) : '.'; ?>"
+              href="<?php echo htmlspecialchars($restUrl); ?>"
               title="Remove this tag" aria-label="Remove this tag">&times;</a></span>
 <?php endforeach; ?>
             <a class="all" href=".">all bookmarks</a>
@@ -66,9 +69,10 @@ $tagsByBookmark = $model->tagsFor(array_column($bookmarks, 'id'));
 <?php include PRIVATE_DIR . 'template/contentlist.php'; ?>
 <?php endforeach; ?>
 <?php if (!$adding && !$bookmarks): ?>
-          <p class="empty">No bookmarks here yet.<?php if (Auth::check()): ?>
-            <a href="<?php echo 'user/' . rawurlencode(Auth::user()['username']); ?>?add">Add the first one</a>.<?php
-          endif; ?></p>
+<?php $user = Auth::user(); ?>
+          <p class="empty">No bookmarks here yet.<?php if ($user !== null): ?>
+            <a href="user/<?php echo htmlspecialchars(rawurlencode($user['username'])); ?>?add">Add the first
+              one</a>.<?php endif; ?></p>
 <?php endif; ?>
 <?php include PRIVATE_DIR . 'template/pagination.php'; ?>
         </section>

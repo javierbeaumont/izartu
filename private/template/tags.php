@@ -39,23 +39,24 @@
 <?php if ($userName !== null): ?>
           <input type="hidden" name="user" value="<?php echo htmlspecialchars($userName); ?>">
 <?php endif; ?>
-          <input type="search" name="q" value="<?php echo htmlspecialchars($q); ?>"
+          <input type="search" name="q" value="<?php echo htmlspecialchars($term); ?>"
             placeholder="Find a tag" maxlength="255" aria-label="Find a tag">
           <button class="button" type="submit">Search</button>
         </form>
 <?php
 ['tags' => $results, 'pages' => $pages] = (new ShowTag())
-    ->tagSearch(Auth::id(), $q, $page, $tagNames, $userName);
+    ->tagSearch(Auth::id(), $term, $page, $tagNames, $userName);
 ?>
 <?php if ($results): ?>
         <div class="tag-index">
 <?php foreach ($results as $item): ?>
           <a class="chip" href="<?php echo htmlspecialchars($item['url']); ?>"><?php
-            echo htmlspecialchars($item['name']); ?> <span class="count"><?php echo $item['count']; ?></span></a>
+            echo htmlspecialchars($item['name']); ?> <span class="count"><?php
+            echo htmlspecialchars($item['count']); ?></span></a>
 <?php endforeach; ?>
         </div>
-<?php elseif ($q !== ''): ?>
-        <p class="empty">No tags match <strong><?php echo htmlspecialchars($q); ?></strong>.</p>
+<?php elseif ($term !== ''): ?>
+        <p class="empty">No tags match <strong><?php echo htmlspecialchars($term); ?></strong>.</p>
 <?php else: ?>
         <p class="empty">No tags yet.</p>
 <?php endif; ?>

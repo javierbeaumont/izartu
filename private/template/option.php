@@ -34,8 +34,9 @@ $max = max(array_column($tag, 'count'));
           <div class="cloud">
 <?php foreach ($tag as $item): ?>
 <?php $step = $max > 1 ? 1 + (int) round(4 * log($item['count']) / log($max)) : 1; ?>
-            <a class="s<?php echo $step; ?>" href="<?php echo htmlspecialchars($item['url']); ?>"
-              title="<?php echo $item['count']; ?> bookmark<?php echo $item['count'] === 1 ? '' : 's'; ?>"><?php
+            <a class="s<?php echo htmlspecialchars($step); ?>" href="<?php echo htmlspecialchars($item['url']); ?>"
+              title="<?php echo htmlspecialchars($item['count']); ?> bookmark<?php
+                  if ($item['count'] !== 1): ?>s<?php endif; ?>"><?php
                   echo htmlspecialchars($item['name']); ?></a>
 <?php endforeach; ?>
           </div>

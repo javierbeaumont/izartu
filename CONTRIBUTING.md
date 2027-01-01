@@ -53,9 +53,10 @@ the environment sets both `PHP_SOURCE_VERSION` and `PHP_SHA256`.
 
 The hooks ([`.pre-commit-config.yaml`](.pre-commit-config.yaml)) check:
 
-- **before each commit**: the code style, static analysis and the extensions the code calls; licences and licence
-  headers; spelling; the shell scripts, JavaScript, YAML, TOML, JSON, XML, workflows and Dockerfile; whitespace and line
-  length; and leaked secrets, which `make check-secrets` also looks for in HEAD's history;
+- **before each commit**: the code style, static analysis, the templates' escaping and the extensions the code calls;
+  licences and licence headers; spelling; the shell scripts, JavaScript, YAML, TOML, JSON, XML, workflows and
+  Dockerfile; whitespace and line length; and leaked secrets, which `make check-secrets` also looks for in HEAD's
+  history;
 - **before a push**, each when a file it reads changed: the three test tiers, the infrastructure's tests and the image's
   extensions and layers.
 

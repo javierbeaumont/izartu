@@ -30,7 +30,7 @@
     <link rel="icon" href="image/favicon.png" type="image/png" sizes="48x48">
     <link rel="icon" href="image/favicon.svg" type="image/svg+xml">
     <link rel="preload" href="font/inter.woff2" as="font" type="font/woff2" crossorigin>
-    <link rel="stylesheet" href="<?php echo asset('style/main.css'); ?>">
+    <link rel="stylesheet" href="<?php echo htmlspecialchars(asset('style/main.css')); ?>">
   </head>
   <body>
     <header class="site-header">
@@ -39,9 +39,9 @@
         <nav>
 <?php if (Auth::check()): ?>
 <?php $own = 'user/' . rawurlencode(Auth::user()['username']); ?>
-          <a href="<?php echo $own; ?>">My bookmarks</a>
+          <a href="<?php echo htmlspecialchars($own); ?>">My bookmarks</a>
           <a href="logout">Logout</a>
-          <a class="button" href="<?php echo $own; ?>?add">Add bookmark</a>
+          <a class="button" href="<?php echo htmlspecialchars($own); ?>?add">Add bookmark</a>
 <?php else: ?>
           <a href="login">Login</a>
 <?php endif; ?>
@@ -59,7 +59,7 @@
       <div class="wrap">
         <p>Tagged with <a href="https://izartu.org">izartu</a>
           <a href="https://github.com/javierbeaumont/izartu/<?php
-            echo Version::sourcePath(VERSION); ?>"><?php echo htmlspecialchars(VERSION); ?></a></p>
+            echo htmlspecialchars(Version::sourcePath(VERSION)); ?>"><?php echo htmlspecialchars(VERSION); ?></a></p>
       </div>
     </footer>
 <?php if (DEBUG) {

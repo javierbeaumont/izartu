@@ -20,23 +20,22 @@
 
 $queries = Debug::queries();
 $metrics = Debug::metrics();
+$summary = sprintf(
+    'app %.1f ms, db %.1f ms (%d queries), mem peak %.2f MB',
+    $metrics['app'],
+    $metrics['db'],
+    $metrics['queries'],
+    $metrics['mem'],
+);
 ?>
     <details id="debug">
-      <summary><?php
-        printf(
-            'app %.1f ms, db %.1f ms (%d queries), mem peak %.2f MB',
-            $metrics['app'],
-            $metrics['db'],
-            $metrics['queries'],
-            $metrics['mem'],
-        );
-?></summary>
+      <summary><?php echo htmlspecialchars($summary); ?></summary>
       <ol>
 <?php foreach ($queries as $query): ?>
         <li<?php if ($query['runs'] > 1): ?> class="repeat"<?php endif; ?>>
-          <span class="ms"><?php printf('%.1f ms', $query['ms']); ?></span>
+          <span class="ms"><?php echo htmlspecialchars(sprintf('%.1f ms', $query['ms'])); ?></span>
 <?php if ($query['runs'] > 1): ?>
-          <span class="runs">x<?php echo $query['runs']; ?></span>
+          <span class="runs">x<?php echo htmlspecialchars($query['runs']); ?></span>
 <?php endif; ?>
           <code><?php echo htmlspecialchars($query['sql']); ?></code>
         </li>

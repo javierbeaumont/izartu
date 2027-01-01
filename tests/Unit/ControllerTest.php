@@ -57,7 +57,7 @@ final class ControllerTest extends TestCase
         [$template, $vars] = Controller::tags();
 
         $this->assertSame('tags', $template);
-        $this->assertSame('ph', $vars['q']);
+        $this->assertSame('ph', $vars['term']);
         $this->assertSame(['docs', 'php'], $vars['tagNames']);
         $this->assertSame('javi', $vars['userName']);
         $this->assertSame(3, $vars['page']);
@@ -318,6 +318,9 @@ final class ControllerTest extends TestCase
             ['tag/docs,php?page=2', 'tag/docs,php', ['docs', 'php'], 2],
             ['user/javi', 'user/javi', [], 1],
             ['user/javi?page=3', 'user/javi', [], 3],
+            ['tag/c%2B%2B', 'tag/c%2B%2B', ['c++'], 1],
+            ['tag/"php"', 'tag/%22php%22', ['"php"'], 1],
+            ['user/"alice"', 'user/%22alice%22', [], 1],
         ];
     }
 
@@ -342,6 +345,8 @@ final class ControllerTest extends TestCase
             ['/tag/php'],
             ['tag/php/extra'],
             ['tag/'],
+            ['tag/,'],
+            ['tag/%2C'],
             ['other/x'],
             ['tag/a b'],
             ["tag/php\n"],

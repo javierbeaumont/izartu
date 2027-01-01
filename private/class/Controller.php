@@ -180,18 +180,18 @@ class Controller
      */
     public static function tags(): array
     {
-        $q = trim(Input::query('q'));
+        $term = trim(Input::query('q'));
         $tagNames = self::tagNames(Input::query('tag'));
         $userName = trim(Input::query('user')) ?: null;
 
         $query = http_build_query(array_filter([
-            'q' => $q,
+            'q' => $term,
             'tag' => implode(',', $tagNames),
             'user' => $userName,
         ]));
 
         return ['tags', [
-            'q' => $q,
+            'term' => $term,
             'tagNames' => $tagNames,
             'userName' => $userName,
             'page' => self::page(),
@@ -383,18 +383,23 @@ class Controller
     }
 
     /**
-     * The list the submitted form was on, as a safe relative path: the form's
-     * hidden `return` field, accepted only when it matches a known list route
-     * plus an optional page (never an absolute URL, so it cannot be turned
-     * into an open redirect). Falls back to the user's own page.
+     * The list the submitted form was on, as a relative path, so it cannot be turned into an open redirect: the form's
+     * hidden `return` field, when it is a known list route with an optional page and, for a tag list, at least one
+     * valid name; otherwise, the user's own page.
+     *
+     * @return string `tag/NAMES`, `user/NAME` or '' (the home list), and `?page=N` if the form had it.
      */
     private static function returnPath(): string
     {
         $return = Input::post('return');
 
-        return preg_match('#\A(?:tag/[^/?\#\s]+|user/[^/?\#\s]+)?(?:\?page=[1-9][0-9]*)?\z#', $return)
-            ? $return
-            : self::ownPage();
+        if (!preg_match('#\A(?:tag/([^/?\#\s]+)|user/[^/?\#\s]+)?(?:\?page=[1-9][0-9]*)?\z#', $return, $match)) {
+            return self::ownPage();
+        }
+
+        $encodedTags = $match[1] ?? '';
+
+        return $encodedTags === '' || self::tagNames(rawurldecode($encodedTags)) ? $return : self::ownPage();
     }
 
     /**
@@ -416,11 +421,15 @@ class Controller
         [$path, $query] = array_pad(explode('?', self::returnPath(), 2), 2, '');
         parse_str($query, $params);
         $page = max(1, (int) ($params['page'] ?? 1));
-        $segments = explode('/', $path);
 
-        return match ($segments[0]) {
-            'tag' => self::feed($page, self::tagNames(rawurldecode($segments[1])), null, $path),
-            'user' => self::feed($page, [], rawurldecode($segments[1]), $path),
+        [$kind, $filter] = array_pad(explode('/', $path), 2, '');
+        $filter = rawurldecode($filter);
+        $tagNames = $kind === 'tag' ? self::tagNames($filter) : [];
+
+        // The submitted route may hold characters that need encoding.
+        return match ($kind) {
+            'tag' => self::feed($page, $tagNames, null, self::tagRoute($tagNames)),
+            'user' => self::feed($page, [], $filter, 'user/' . rawurlencode($filter)),
             default => self::feed($page, [], null, ''),
         };
     }

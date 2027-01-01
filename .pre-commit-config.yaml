@@ -141,6 +141,15 @@ repos:
         exclude: \.(ico|png)$
   - repo: local
     hooks:
+      # The pattern allows one level of parentheses inside htmlspecialchars(): a deeper call goes in a variable first.
+      - id: escaped-echo
+        name: the templates escape all they print
+        language: pygrep
+        entry: |
+          (?x)
+          <\?= |
+          \b(echo|v?printf?)\b (?! \ htmlspecialchars\( ( [^()] | \([^()]*\) )* \); )
+        files: ^private/template/.*\.php$
       - id: composer-validate
         name: composer.json is valid and in sync with the lock
         entry: make validate

@@ -42,13 +42,13 @@ $listUrl = $route . ($page > 1 ? '?page=' . $page : '');
                 aria-label="Tags" value="<?php echo htmlspecialchars($formTags); ?>">
               <span class="form-actions">
                 <label class="form-visibility" title="Visible to anyone on this instance">
-                  <input type="checkbox" name="visibility" value="public"
-                    <?php echo $formBookmark->visibility === Visibility::Public ? 'checked' : ''; ?>> Public</label>
+                  <input type="checkbox" name="visibility" value="public"<?php
+                    if ($formBookmark->visibility === Visibility::Public): ?> checked<?php endif; ?>> Public</label>
                 <button class="btn-save" type="submit" name="save">Save</button>
-                <a class="btn-link" href="<?php echo $listUrl === '' ? '.' : htmlspecialchars($listUrl); ?>">Cancel</a>
+                <a class="btn-link" href="<?php echo htmlspecialchars($listUrl === '' ? '.' : $listUrl); ?>">Cancel</a>
 <?php if ($formBookmark->id): ?>
                 <button class="btn-link btn-danger" type="submit"
-                  formaction="delete/<?php echo $formBookmark->id; ?>">Delete</button>
+                  formaction="delete/<?php echo htmlspecialchars($formBookmark->id); ?>">Delete</button>
 <?php endif; ?>
               </span>
             </div>

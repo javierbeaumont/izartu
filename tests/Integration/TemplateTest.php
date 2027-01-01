@@ -29,7 +29,7 @@ final class TemplateTest extends TestCase
 
     private const TEXT = '"d" & <b>';
 
-    private const TAG = '<i>x</i>';
+    private const TAG = '"x"<i>';
 
     protected function setUp(): void
     {
@@ -145,6 +145,27 @@ final class TemplateTest extends TestCase
         $this->assertStringContainsString('value="' . htmlspecialchars(self::TITLE) . '"', $html);
         $this->assertStringContainsString('value="' . htmlspecialchars(self::LINK) . '"', $html);
         $this->assertStringContainsString(htmlspecialchars(self::TEXT), $html);
+        $this->assertStringContainsString('value="public" checked>', $html);
+    }
+
+    /**
+     * Regression: the form's `return` reached both links unescaped, so a quote in it could inject a script.
+     */
+    public function testTheListRouteIsEscapedInTheEditLinkAndThePager(): void
+    {
+        $_SESSION['user'] = ['id' => 1, 'username' => 'owner', 'role' => 'user'];
+
+        $home = View::render('home', [
+            'page' => 1, 'tagNames' => [], 'userName' => null, 'mine' => false,
+            'route' => 'tag/' . self::TAG, 'editId' => 0, 'adding' => false,
+        ]);
+        $pager = View::render('pagination', ['page' => 2, 'pages' => 3, 'route' => 'tags?q=' . self::TAG]);
+
+        $tag = htmlspecialchars(self::TAG);
+        $this->assertStringContainsString('class="edit" href="tag/' . $tag . '?edit=1"', $home);
+        foreach ([1, 3] as $number) {
+            $this->assertSame(2, substr_count($pager, 'href="tags?q=' . $tag . '&amp;page=' . $number . '"'));
+        }
     }
 
     private static function page(string $uri): string
