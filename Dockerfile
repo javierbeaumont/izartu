@@ -18,7 +18,7 @@
 #  along with izartu. If not, see <https://www.gnu.org/licenses/>.
 
 # The base of PHP's build and of the image.
-FROM alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf AS alpine
+FROM alpine:3.25@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e AS alpine
 
 # PHP's source, signed by a release manager and checked to be the version named, which the signature does not prove.
 FROM alpine AS php-source
