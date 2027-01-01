@@ -21,7 +21,7 @@ const assert = require('node:assert/strict');
 const { describe, test } = require('node:test');
 
 const dockerHubLogin = require('../../../.github/scripts/docker-hub-login.js');
-const { fakeCore, fakeExec } = require('./fakes.js');
+const { fakeCore, fakeExec } = require('./helpers.js');
 
 const AUTH = 'https://auth.docker.io/token?service=registry.docker.io&scope=repository:ratelimitpreview/test:pull';
 const MANIFEST = 'https://registry-1.docker.io/v2/ratelimitpreview/test/manifests/latest';

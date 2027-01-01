@@ -21,7 +21,7 @@ const assert = require('node:assert/strict');
 const { describe, test } = require('node:test');
 
 const resolveRelease = require('../../../.github/scripts/resolve-release.js');
-const { fakeCore, fakeExec } = require('./fakes.js');
+const { fakeCore, fakeExec, inspectCommand, phpNetCommand } = require('./helpers.js');
 
 const COMMIT = 'a'.repeat(40);
 const MAIN = 'b'.repeat(40);
@@ -36,9 +36,7 @@ const TAG_COMMIT = 'git rev-parse refs/tags/v1.2.3^{commit}';
 const TAG_TYPE = 'git cat-file -t refs/tags/v1.2.3';
 const COMPOSE = 'git show refs/tags/v1.2.3:docker/compose.yaml';
 
-const PHP_NET = 'https://www.php.net/releases/index.php?json&version=8.5&_=RANDOM';
-
-const inspect = (tag) => `docker buildx imagetools inspect ghcr.io/o/r:${tag} --format '{{json .Image}}'`;
+const inspect = (tag) => inspectCommand(`ghcr.io/o/r:${tag}`, 'Image');
 
 function image(version) {
     const labels = {
@@ -64,7 +62,7 @@ async function resolve(event, packaging, answers = {}) {
         [TAG_TYPE]: { stdout: 'tag\n' },
         [COMPOSE]: { stdout: 'services:\n  app:\n    image: javierbeaumont/izartu:1.2\n  db:\n    image: mysql:9.7\n' },
         [`git ls-tree --name-only ${packaging}:docker/dev/`]: { stdout: 'mysql-9.7\nphp-8.5\n' },
-        [`curl -fsS --retry 3 --connect-timeout 10 --max-time 30 ${PHP_NET}`]: { stdout: JSON.stringify(php) },
+        [phpNetCommand('8.5')]: { stdout: JSON.stringify(php) },
         [`git rev-parse --verify ${packaging}^{commit}`]: { stdout: `${packaging}\n` },
         [`git merge-base --is-ancestor ${COMMIT} ${packaging}`]: {},
         [inspect('1.2.3')]: { stderr: 'ERROR: ghcr.io/o/r:1.2.3: not found\n', exitCode: 1 },

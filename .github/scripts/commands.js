@@ -79,14 +79,20 @@ async function checkPlatformImages(exec, indexes) {
     const images = [];
 
     for (const index of indexes) {
-        const { manifests } = await inspect(exec, index, 'Manifest');
-        const indexImages = manifests.filter((manifest) => manifest.platform.os !== 'unknown');
+        const manifests = (await inspect(exec, index, 'Manifest')).manifests ?? [];
+        const indexImages = manifests.filter((manifest) => manifest.platform?.os !== 'unknown');
 
         if (indexImages.length !== 1) {
             throw new Error(`${index} lists ${indexImages.length} platform images, not one`);
         }
 
-        images.push({ index, digest: indexImages[0].digest, architecture: indexImages[0].platform.architecture });
+        const [{ digest, platform }] = indexImages;
+
+        if (!platform) {
+            throw new Error(`${index}'s image ${digest} has no platform`);
+        }
+
+        images.push({ index, digest, architecture: platform.architecture });
     }
 
     const architectures = images.map((image) => image.architecture).sort().join(' ');

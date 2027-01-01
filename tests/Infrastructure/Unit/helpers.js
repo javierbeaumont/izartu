@@ -18,7 +18,20 @@
 //  along with izartu. If not, see <https://www.gnu.org/licenses/>.
 
 const assert = require('node:assert/strict');
+const { mkdirSync, mkdtempSync, rmSync, writeFileSync } = require('node:fs');
+const { tmpdir } = require('node:os');
+const { dirname, join } = require('node:path');
 const { setImmediate } = require('node:timers/promises');
+
+let pending = false;
+
+// Takes time for the call NAME, and refuses it if the previous one has not ended.
+async function takeTime(name) {
+    assert.ok(!pending, `${name} did not wait for the previous call`);
+    pending = true;
+    await setImmediate();
+    pending = false;
+}
 
 // The `exec` of actions/github-script. Answers each command in ANSWERS, after calling its `run`, if any, with the
 // options, and refuses any other; there, an argument with spaces is quoted and a random query is RANDOM. As in
@@ -36,7 +49,7 @@ function fakeExec(answers) {
             assert.ok(answer, `unexpected command: ${command}`);
 
             const { stdout = '', stderr = '', exitCode = 0, run = () => {} } = answer;
-            await setImmediate();
+            await takeTime(command);
             exec.commands.push(command);
             run(options);
 
@@ -56,20 +69,72 @@ function fakeExec(answers) {
     return exec;
 }
 
-// The `core` of actions/github-script. Keeps the outputs and the warnings.
+// The `core` of actions/github-script. Keeps the outputs, the messages and the summary once written.
 function fakeCore() {
+    let text = '';
     const core = {
+        infos: [],
         outputs: {},
         warnings: [],
+        written: '',
         setOutput: (name, value) => {
             core.outputs[name] = value;
         },
-        info: () => {},
+        info: (message) => core.infos.push(message),
         warning: (message) => core.warnings.push(message),
-        summary: { addRaw: () => core.summary, write: async () => {} },
+        summary: {
+            addRaw: (added, addEOL = false) => {
+                text += addEOL ? `${added}\n` : added;
+
+                return core.summary;
+            },
+            write: async () => {
+                core.written = text;
+            },
+        },
     };
 
     return core;
 }
 
-module.exports = { fakeCore, fakeExec };
+// A method of GitHub's API that keeps its name and parameters in CALLS and gives DATA, or throws it if an error.
+function fakeMethod(calls, name, data) {
+    return async (parameters) => {
+        await takeTime(name);
+        calls.push([name, parameters]);
+
+        if (data instanceof Error) {
+            throw data;
+        }
+
+        return { data };
+    };
+}
+
+// The command that reads the field FIELD of REF in its registry.
+function inspectCommand(ref, field) {
+    return `docker buildx imagetools inspect ${ref} --format '{{json .${field}}}'`;
+}
+
+// The command that asks php.net for the newest patch of PHP SERIES.
+function phpNetCommand(series) {
+    const url = `https://www.php.net/releases/index.php?json&version=${series}&_=RANDOM`;
+
+    return `curl -fsS --retry 3 --connect-timeout 10 --max-time 30 ${url}`;
+}
+
+// A directory with FILES, contents by path, until the tests end.
+function temporaryDirectory(files = {}) {
+    const directory = mkdtempSync(join(tmpdir(), 'izartu-'));
+    process.on('exit', () => rmSync(directory, { recursive: true }));
+
+    for (const [name, content] of Object.entries(files)) {
+        const path = join(directory, name);
+        mkdirSync(dirname(path), { recursive: true });
+        writeFileSync(path, content);
+    }
+
+    return directory;
+}
+
+module.exports = { fakeCore, fakeExec, fakeMethod, inspectCommand, phpNetCommand, temporaryDirectory };

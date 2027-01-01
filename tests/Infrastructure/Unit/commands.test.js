@@ -31,10 +31,10 @@ const {
     phpSeries,
     platformConfigs,
 } = require('../../../.github/scripts/commands.js');
-const { fakeExec } = require('./fakes.js');
+const { fakeExec, inspectCommand, phpNetCommand } = require('./helpers.js');
 
 const REF = 'ghcr.io/o/r:latest';
-const INSPECT_IMAGE = `docker buildx imagetools inspect ${REF} --format '{{json .Image}}'`;
+const INSPECT_IMAGE = inspectCommand(REF, 'Image');
 
 function image(labels) {
     return { config: { Labels: labels } };
@@ -113,7 +113,7 @@ describe('checkPlatformImages', () => {
     function check(...manifests) {
         const indexes = manifests.map((_, i) => `index-${i + 1}`);
         const answers = indexes.map((index, i) => [
-            `docker buildx imagetools inspect ${index} --format '{{json .Manifest}}'`,
+            inspectCommand(index, 'Manifest'),
             { stdout: JSON.stringify({ manifests: manifests[i] }) },
         ]);
 
@@ -131,6 +131,16 @@ describe('checkPlatformImages', () => {
         await assert.rejects(check([attestation]), { message: 'index-1 lists 0 platform images, not one' });
         await assert.rejects(check([platformImage('amd64'), platformImage('arm64')]), {
             message: 'index-1 lists 2 platform images, not one',
+        });
+    });
+
+    test('refuses a ref that is not an index', async () => {
+        await assert.rejects(check(undefined), { message: 'index-1 lists 0 platform images, not one' });
+    });
+
+    test('refuses an image without a platform', async () => {
+        await assert.rejects(check([{ digest: 'sha256:other' }]), {
+            message: "index-1's image sha256:other has no platform",
         });
     });
 
@@ -185,9 +195,7 @@ describe('phpSeries', () => {
 
 describe('newestPhp', () => {
     const SHA256 = '1'.repeat(64);
-    const command =
-        'curl -fsS --retry 3 --connect-timeout 10 --max-time 30 ' +
-        'https://www.php.net/releases/index.php?json&version=8.5&_=RANDOM';
+    const command = phpNetCommand('8.5');
 
     function release(version) {
         return {
@@ -279,15 +287,15 @@ describe('checkTag', () => {
         assert.equal(await check(null, { answers }), false);
     });
 
-    test('passes a newer version', async () => {
+    test('accepts a newer version', async () => {
         assert.equal(await check({ 'linux/amd64': published(), 'linux/arm64': published() }), true);
     });
 
-    test('passes the same version again', async () => {
+    test('accepts the same version again', async () => {
         assert.equal(await check(published({ 'org.opencontainers.image.version': '1.2.3' })), true);
     });
 
-    test('passes a newer PHP with another sha256', async () => {
+    test('accepts a newer PHP with another sha256', async () => {
         const php = { version: '8.5.15', sha256: OTHER_SHA256 };
 
         assert.equal(await check(published(), { php }), true);

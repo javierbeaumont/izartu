@@ -19,39 +19,17 @@
 
 const assert = require('node:assert/strict');
 const { spawnSync } = require('node:child_process');
-const { mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } = require('node:fs');
-const { tmpdir } = require('node:os');
+const { readdirSync, readFileSync, writeFileSync } = require('node:fs');
 const { join } = require('node:path');
 const { describe, test } = require('node:test');
-const { setImmediate } = require('node:timers/promises');
 
 const { create, published, stage } = require('../../../.github/scripts/github-release.js');
-const { fakeCore, fakeExec } = require('./fakes.js');
+const { fakeCore, fakeExec, fakeMethod, temporaryDirectory } = require('./helpers.js');
 
 const context = { repo: { owner: 'o', repo: 'r' } };
 
 process.env.TAG = 'v1.2.3';
 process.env.VERSION = '1.2.3';
-
-let pending = false;
-
-// A method of GitHub's API that keeps its name and parameters in CALLS and gives DATA. It refuses to start before the
-// previous call ends.
-function fakeMethod(calls, name, data) {
-    return async (parameters) => {
-        assert.ok(!pending, `${name} did not wait for the previous call`);
-        pending = true;
-        await setImmediate();
-        pending = false;
-        calls.push([name, parameters]);
-
-        return { data };
-    };
-}
-
-function temporaryDirectory() {
-    return mkdtempSync(join(tmpdir(), 'github-release-'));
-}
 
 describe('published', () => {
     // Whether v1.2.3 is published in a repository with RELEASES, the calls to delete a release, and the warnings.
@@ -99,10 +77,8 @@ describe('published', () => {
 
 describe('stage', () => {
     test('stages the source archive, the Compose file and their checksums', async () => {
-        const release = temporaryDirectory();
+        const release = temporaryDirectory({ 'docker/compose.yaml': 'services:\n' });
         const dist = join(temporaryDirectory(), 'dist');
-        mkdirSync(join(release, 'docker'));
-        writeFileSync(join(release, 'docker/compose.yaml'), 'services:\n');
         Object.assign(process.env, { DIST: dist, RELEASE: release });
 
         const archive = `${dist}/izartu-1.2.3.tar.gz`;
@@ -119,9 +95,7 @@ describe('stage', () => {
 describe('create', () => {
     // Creates v1.2.3's release from a DIST with two files, and keeps in CALLS what it asks GitHub.
     async function run(calls, getRef = fakeMethod(calls, 'getRef')) {
-        const dist = temporaryDirectory();
-        writeFileSync(join(dist, 'checksums.txt'), 'sums');
-        writeFileSync(join(dist, 'compose.yaml'), 'services');
+        const dist = temporaryDirectory({ 'checksums.txt': 'sums', 'compose.yaml': 'services' });
         Object.assign(process.env, { DIST: dist, RELEASE: '/release' });
 
         const message = (part) => `git -C /release tag --list --format=%(contents:${part}) v1.2.3`;

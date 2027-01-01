@@ -31,6 +31,10 @@ module.exports = async ({ context, core, exec }) => {
     for (const { index, digest, architecture } of await checkPlatformImages(exec, indexes)) {
         const sbom = await inspect(exec, index, 'SBOM.SPDX');
 
+        if (!sbom) {
+            throw new Error(`${index} has no SBOM`);
+        }
+
         writeFileSync(`${RUNNER_TEMP}/sbom-${architecture}.spdx.json`, JSON.stringify(sbom));
         core.setOutput(architecture, digest);
     }
