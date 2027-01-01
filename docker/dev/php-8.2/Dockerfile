@@ -1,6 +1,6 @@
-FROM composer:2@sha256:cd3a90dc5624c59a2f9ddf80dad08569f06416db31de519024f249d63bca554b AS composer
+FROM composer:2@sha256:e9b7acaf51666397cca0df2e570b7e1bf01a3bb8154737244025b6e215baaa0e AS composer
 
-FROM php:8.2-cli@sha256:080193293786a2d9442806eca60635516120a30309b694c4292a56a4f8e2d353
+FROM php:8.2-cli@sha256:c920cf7866c427c21c203fb0e7b1b7996554761bd1c34e5ea646054723df2abb
 
 RUN docker-php-ext-install pdo_mysql
 
