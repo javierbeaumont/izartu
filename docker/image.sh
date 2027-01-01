@@ -48,11 +48,13 @@ ARCHIVE="$(mktemp)"
 SOURCE="$(mktemp -d)"
 
 # `stash create` commits the tracked files without touching the tree or the stash, and prints nothing when nothing
-# changed; the identity is for CI's checkout, which has none. Through a file: in a pipeline, sh would miss git's
-# failure.
-TREE="$(git -c user.name=image -c user.email=image@izartu.test stash create)"
-git archive -o "$ARCHIVE" "${TREE:-HEAD}"
-tar -x -C "$SOURCE" -f "$ARCHIVE"
+# changed.
+TREE="$(git stash create)"
+
+# Through a file: in a pipeline, sh would miss git's failure. The image keeps the files' modes, which tar.umask and -p
+# make the same for every builder.
+git -c tar.umask=022 archive -o "$ARCHIVE" "${TREE:-HEAD}"
+tar -xp -C "$SOURCE" -f "$ARCHIVE"
 
 # shellcheck disable=SC2086 # FRESH is two words or none.
 docker build --load --target release --build-context source="$SOURCE" --build-arg PHP_SHA256 \

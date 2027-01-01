@@ -18,19 +18,20 @@
 //  along with izartu. If not, see <https://www.gnu.org/licenses/>.
 
 // The docker of the tests, which runScript puts first in the PATH: runs the shell code that FAKE_DOCKER/answers.json
-// has for the command, and adds the command to FAKE_DOCKER/commands. In a command, an argument with spaces is quoted,
-// and one of several lines is SCRIPT, which the shell code has as a variable.
+// has for the command, with the command's arguments, and adds the command to FAKE_DOCKER/commands. In both, an argument
+// with spaces is quoted, one of several lines is SCRIPT, a temporary path is TMP and a process id in a tag is PID.
 const { spawnSync } = require('node:child_process');
 const { appendFileSync, readFileSync } = require('node:fs');
 
 const { FAKE_DOCKER: directory } = process.env;
 const args = process.argv.slice(2);
-const script = args.find((arg) => arg.includes('\n')) ?? '';
-const shown = args.map((arg) => (arg.includes('\n') ? 'SCRIPT' : arg.includes(' ') ? `'${arg}'` : arg));
+const shown = args
+    .map((arg) => (arg.includes('\n') ? 'SCRIPT' : arg.includes(' ') ? `'${arg}'` : arg))
+    .map((arg) => arg.replace(/\/\S*\/tmp\.\w+/, 'TMP').replace(/:\d+-/, ':PID-'));
 const command = ['docker', ...shown].join(' ');
 const code = JSON.parse(readFileSync(`${directory}/answers.json`, 'utf8'))[command];
 
 appendFileSync(`${directory}/commands`, `${code === undefined ? 'unexpected: ' : ''}${command}\n`);
 
-const env = { ...process.env, SCRIPT: script };
-process.exitCode = code === undefined ? 125 : spawnSync('sh', ['-c', code], { env, stdio: 'inherit' }).status ?? 1;
+process.exitCode =
+    code === undefined ? 125 : (spawnSync('sh', ['-c', code, 'docker', ...args], { stdio: 'inherit' }).status ?? 1);

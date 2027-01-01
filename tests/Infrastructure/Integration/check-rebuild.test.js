@@ -35,7 +35,7 @@ const COPY_PUBLISHED = 'docker cp published:/var/www/izartu -';
 const RUN_LIST = `docker run --rm -i --user root --entrypoint sh ${IMAGE} -c SCRIPT`;
 
 // Removes /tmp/code, which in the script goes with the listing's container.
-const LIST = '[ ! -e /tmp/code ] || exit 1; sh -c "$SCRIPT"; status=$?; rm -rf /tmp/code; exit $status';
+const LIST = '[ ! -e /tmp/code ] || exit 1; sh -c "${10}"; status=$?; rm -rf /tmp/code; exit $status';
 
 const DATE = new Date('2026-01-01T00:00:00Z');
 

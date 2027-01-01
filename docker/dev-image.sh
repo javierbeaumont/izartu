@@ -20,8 +20,8 @@
 
 # Builds the dev image of <platform> from docker/dev/<platform>-<version>/ as izartu-dev-<platform>:<version>. The
 # version is PHP_VERSION or MYSQL_VERSION, or else latest: the newest there, also tagged :latest, Compose's default. An
-# image already labelled with the hash of that directory's files and this script is not rebuilt, nor are its base images
-# pulled. With --hash, it prints that hash instead.
+# image already labelled with the hash of this script and that directory's files, names included, is not rebuilt, nor
+# are its base images pulled. With --hash, it prints that hash instead.
 
 set -eu
 
@@ -42,7 +42,10 @@ tag=izartu-dev-$1:$version
 
 files=$(git ls-files --cached --others --exclude-standard "$dir")
 [ -n "$files" ] || { echo "git lists no files in $dir" >&2; exit 1; }
-want=$(printf '%s\n' "$files" | LC_ALL=C sort -u | xargs cat docker/dev-image.sh | git hash-object --stdin)
+
+files=$(printf '%s\n' docker/dev-image.sh "$files" | LC_ALL=C sort -u)
+hashes=$(printf '%s\n' "$files" | git hash-object --no-filters --stdin-paths)
+want=$(printf '%s\n' "$files" "$hashes" | git hash-object --stdin)
 
 case "${2:-}" in
     "") ;;
