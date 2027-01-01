@@ -92,7 +92,7 @@ test-e2e: ## run the end-to-end test on a throwaway stack
 	$(if $(IMAGE),,$(LATEST_PHP)) tests/E2E/run.sh
 
 # The tests by name: given a pattern, node passes when it finds none, as where Docker cannot see the clone.
-test-infra: ## run the infrastructure's tests (the workflows' scripts)
+test-infra: ## run the infrastructure's tests (the workflows' scripts and docker/*.sh)
 	docker/dev-image.sh node
 	docker run --rm --init --network none --volume "$(CURDIR):/izartu:ro" --workdir /izartu izartu-dev-node \
 		node --test $(or $(wildcard tests/Infrastructure/*/*.test.js),$(error no tests in tests/Infrastructure))

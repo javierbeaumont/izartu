@@ -215,7 +215,7 @@ repos:
         name: the infrastructure's tests
         entry: make test-infra
         language: system
-        files: ^(\.github/scripts/.*|docker/dev-image\.sh|docker/dev/node-.*|Makefile|tests/Infrastructure/.*)$
+        files: ^(\.github/scripts/.*|docker/[^/]*\.sh|docker/dev/node-.*|Makefile|tests/Infrastructure/.*)$
         pass_filenames: false
         stages: [pre-push]
       # Non-PHP changes can break the app too.

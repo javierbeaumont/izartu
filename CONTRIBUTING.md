@@ -87,7 +87,7 @@ make test-e2e          # e2e only, on a throwaway stack
 ```
 
 The infrastructure's tests ([`tests/Infrastructure/`](tests/Infrastructure/)) test the workflows' scripts
-([`.github/scripts/`](.github/scripts/)) with Node's own test runner.
+([`.github/scripts/`](.github/scripts/)) and the shell scripts in [`docker/`](docker/) with Node's own test runner.
 
 ```sh
 make test-infra

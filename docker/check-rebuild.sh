@@ -65,15 +65,19 @@ docker pull "$PULLED"
 code() { # IMAGE OUTPUT
     container="$(docker create "$1")"
     CONTAINERS="$CONTAINERS $container"
-    if ! docker cp "$container:/var/www/izartu" - | docker run --rm -i --user root --entrypoint sh "$IMAGE" -c '
+
+    if ! docker cp "$container:/var/www/izartu" - >"$2.tar" \
+        || ! docker run --rm -i --user root --entrypoint sh "$IMAGE" -c '
         mkdir /tmp/code && tar -x -C /tmp/code && cd /tmp/code/izartu \
             && find . -mindepth 1 ! -type f -exec stat -c "%N %F %a %u:%g" {} + \
             && find . -type f -exec stat -c "%n %a %u:%g %Y %s" {} + \
-            && find . -type f -exec sha256sum {} +' >"$2.raw"; then
+            && find . -type f -exec sha256sum {} +' <"$2.tar" >"$2.raw"; then
         echo "REBUILD FAIL: cannot list the code in $1" >&2
         exit 1
     fi
+
     sort "$2.raw" >"$2"
+
     if [ ! -s "$2" ]; then
         echo "REBUILD FAIL: no code listed in $1" >&2
         exit 1

@@ -123,10 +123,13 @@ function phpNetCommand(series) {
     return `curl -fsS --retry 3 --connect-timeout 10 --max-time 30 ${url}`;
 }
 
+const directories = [];
+process.on('exit', () => directories.forEach((directory) => rmSync(directory, { recursive: true })));
+
 // A directory with FILES, contents by path, until the tests end.
 function temporaryDirectory(files = {}) {
     const directory = mkdtempSync(join(tmpdir(), 'izartu-'));
-    process.on('exit', () => rmSync(directory, { recursive: true }));
+    directories.push(directory);
 
     for (const [name, content] of Object.entries(files)) {
         const path = join(directory, name);
