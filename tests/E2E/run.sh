@@ -31,9 +31,10 @@ PROJECT="$(basename "$PWD" | tr '[:upper:]' '[:lower:]' | tr -cd 'a-z0-9_-')-e2e
 
 export DB_USER=izartu DB_PASS=izartu-e2e DB_ROOT_PASS=izartu-e2e-root
 
-E2E_EMAIL=e2e@izartu.test
+# With characters that a form has to encode.
+E2E_EMAIL=e2e+smoke@izartu.test
 E2E_USERNAME=e2e
-E2E_PASSWORD=e2e-password
+E2E_PASSWORD='e2e&pass+word%21'
 
 compose() {
     docker compose -p "$PROJECT" --project-directory . --env-file /dev/null -f docker/compose.yaml \
