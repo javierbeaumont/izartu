@@ -267,7 +267,7 @@ final class ControllerTest extends TestCase
         [$template, $vars] = Controller::login();
 
         $this->assertSame('login', $template);
-        $this->assertTrue($vars['error']);
+        $this->assertSame('Wrong email or password.', $vars['error']);
         $this->assertFalse(Auth::check());
 
         $_POST = [];

@@ -143,9 +143,9 @@ final class DelUserTest extends TestCase
 
     public function testDeletesTheUserWithTheirBookmarksTheTagsOnlyTheyHadAndTheirSessions(): void
     {
-        $laptop = $this->session('10-');
-        $phone = $this->session('10-');
-        $other = $this->session('1-');
+        $laptop = $this->session(10);
+        $phone = $this->session(10);
+        $other = $this->session(1);
 
         [$code, $output] = $this->deluser(['  Other@Izartu.Test ', 'OTHER@izartu.test']);
 
@@ -166,7 +166,7 @@ final class DelUserTest extends TestCase
 
     public function testTheEmailMustBeTypedAgain(): void
     {
-        $session = $this->session('10-');
+        $session = $this->session(10);
 
         [$code, , $error] = $this->deluser(['other@izartu.test', 'cli@izartu.test']);
 
@@ -178,7 +178,7 @@ final class DelUserTest extends TestCase
 
     public function testTheOnlyOwnerCannotBeDeleted(): void
     {
-        $session = $this->session('1-');
+        $session = $this->session(1);
 
         [$code, $output, $error] = $this->deluser(['cli@izartu.test', 'cli@izartu.test']);
 
@@ -330,14 +330,16 @@ final class DelUserTest extends TestCase
     /**
      * Open a session in the test's session directory, as a login does, and return its id.
      */
-    private function session(string $prefix): string
+    private function session(int $user): string
     {
         session_save_path($this->sessions);
-        session_id((string) session_create_id($prefix));
+        session_set_save_handler(new UserSessionHandler($user));
+        session_id('');
         session_start();
         $_SESSION['csrf'] = 'token';
         $id = (string) session_id();
         session_write_close();
+        session_module_name('files');
 
         return $id;
     }

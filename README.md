@@ -498,7 +498,8 @@ Each script reads the `DB_*` settings from its own environment, like `migrate.ph
 user's sessions by deleting the web server's session files, so the web server must use PHP's default session handler,
 which keeps them in files, and the scripts must run with its `session.save_path` (`php -d session.save_path=...` when
 the command line's differs) and as a user who can list and delete those files: root, or the web server's user where the
-directory lets it list them (Debian's `/var/lib/php/sessions` does not).
+directory lets it list them (Debian's `/var/lib/php/sessions` does not). A `session.save_path` with levels, such as
+`2;/path`, needs subdirectories named `-` too, as a logged-in session's id is `<user id>-<random>`.
 
 ## Errors and logs
 

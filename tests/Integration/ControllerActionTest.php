@@ -72,6 +72,12 @@ final class ControllerActionTest extends TestCase
     protected function tearDown(): void
     {
         $_POST = [];
+
+        // The rest of the suite needs PHP's own session handler and a session open (see tests/bootstrap.php).
+        session_write_close();
+        session_module_name('files');
+        session_id('');
+        Auth::start();
         $_SESSION = [];
     }
 
@@ -83,12 +89,17 @@ final class ControllerActionTest extends TestCase
         $this->assertSame(['id' => 1, 'username' => 'owner', 'role' => 'user'], Auth::user());
     }
 
+    /**
+     * Regression: a form opened before the session changed, as in another tab, said "Wrong email or password.".
+     */
     public function testALoginWithoutTheSessionTokenIsRefusedEvenWithTheRightPassword(): void
     {
+        $expired = ['login', ['error' => 'The session expired; please try again.']];
+
         foreach (['a wrong token' => 'wrong', 'no token' => null] as $case => $token) {
             $_POST = ['csrf' => $token, 'email' => 'owner@izartu.test', 'password' => 'secret123'];
 
-            $this->assertSame(['login', ['error' => true]], Controller::login(), $case);
+            $this->assertSame($expired, Controller::login(), $case);
             $this->assertFalse(Auth::check(), $case);
         }
     }

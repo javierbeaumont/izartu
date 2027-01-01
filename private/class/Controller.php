@@ -241,23 +241,27 @@ class Controller
     /**
      * Login: show the form (GET) or process it (POST).
      *
-     * On a valid POST (CSRF token plus credentials) the user is logged in and
-     * redirected to their own page. Otherwise the form is shown, with an
-     * `error` flag after a failed attempt.
+     * On a valid POST (CSRF token plus credentials) the user is logged in and redirected to their own page. Otherwise
+     * the form is shown, with the reason in `error` after a failed attempt.
      *
      * @return array{0: string, 1: array<string, mixed>} Template name and its variables.
      */
     public static function login(): array
     {
         if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+            if (!Auth::csrfCheck(Input::post('csrf'))) {
+                return ['login', ['error' => 'The session expired; please try again.']];
+            }
+
             $email = trim(Input::post('email'));
-            if (Auth::csrfCheck(Input::post('csrf'))
-                && filter_var($email, FILTER_VALIDATE_EMAIL)
-                && Auth::attempt($email, Input::post('password'))) {
+
+            if (filter_var($email, FILTER_VALIDATE_EMAIL) && Auth::attempt($email, Input::post('password'))) {
                 self::redirect(BASE . '/' . self::ownPage());
             }
-            return ['login', ['error' => true]];
+
+            return ['login', ['error' => 'Wrong email or password.']];
         }
+
         return ['login', []];
     }
 

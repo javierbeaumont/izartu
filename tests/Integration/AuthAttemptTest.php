@@ -127,67 +127,76 @@ final class AuthAttemptTest extends TestCase
 
     /**
      * passwd.php stores the new hash and ends the user's sessions; a login that verified the old password and had not
-     * yet created its session would keep it. It fails instead, and leaves the request anonymous with its session data,
-     * such as the login form's CSRF token.
+     * yet created its session would keep it. It fails instead, and leaves the request anonymous with its session data.
      */
     public function testALoginFailsWhenThePasswordChangesBeforeItsSessionExists(): void
     {
         $this->seedUser();
-        $login = $this->beforeTheSessionOpens(function (): void {
+        $auth = $this->beforeTheSessionOpens(function (): void {
             $hash = password_hash('another-secret', PASSWORD_BCRYPT, ['cost' => 4]);
             $this->pdo->prepare('UPDATE `user` SET `hash` = :hash WHERE `id` = 1')->execute([':hash' => $hash]);
             Auth::endSessions(1);
         });
-        $_SESSION['csrf'] = 'token';
+        $_SESSION['flash'] = 'kept';
 
-        $this->assertFalse(Auth::attempt('owner@izartu.test', 'secret123'));
+        $this->assertFalse($auth::attempt('owner@izartu.test', 'secret123'));
 
         $this->assertSame(PHP_SESSION_ACTIVE, session_status());
-        $this->assertSame(['csrf' => 'token'], $_SESSION);
-        $this->assertSame([], $this->sessionData($login->id));
+        $this->assertSame(['flash' => 'kept'], $_SESSION);
+        $this->assertSame([], $this->sessionData($auth::$handler->id));
     }
 
     public function testALoginFailsWhenTheUserIsDeletedBeforeItsSessionExists(): void
     {
         $this->seedUser();
-        $login = $this->beforeTheSessionOpens(function (): void {
+        $auth = $this->beforeTheSessionOpens(function (): void {
             $this->pdo->exec('DELETE FROM `user` WHERE `id` = 1');
             Auth::endSessions(1);
         });
 
-        $this->assertFalse(Auth::attempt('owner@izartu.test', 'secret123'));
+        $this->assertFalse($auth::attempt('owner@izartu.test', 'secret123'));
 
-        $this->assertSame([], $this->sessionData($login->id));
+        $this->assertSame([], $this->sessionData($auth::$handler->id));
     }
 
     /**
-     * Run `$meanwhile` when a login opens the session it moves user 1 to, before PHP creates its file.
+     * Run `$meanwhile` when a login creates user 1's session id, before PHP creates its file.
      *
-     * @return SessionHandler A handler that keeps that session's id in `$id`.
+     * @return Auth An `Auth` whose login does that; its `$handler` keeps the id.
      */
-    private function beforeTheSessionOpens(Closure $meanwhile): SessionHandler
+    private function beforeTheSessionOpens(Closure $meanwhile): Auth
     {
-        session_write_close();
-        $handler = new class ($meanwhile) extends SessionHandler {
+        $handler = new class ($meanwhile) extends UserSessionHandler {
             public string $id = '';
 
-            public function __construct(private ?Closure $meanwhile) {}
-
-            public function read(string $id): string|false
+            public function __construct(private readonly Closure $meanwhile)
             {
-                if ($this->meanwhile !== null && str_starts_with($id, '1-')) {
-                    ($this->meanwhile)();
-                    $this->meanwhile = null;
+                parent::__construct(1);
+            }
+
+            public function create_sid(): string
+            {
+                $id = parent::create_sid();
+                // Only the login's: attempt() creates another when it fails.
+                if ($this->id === '') {
                     $this->id = $id;
+                    ($this->meanwhile)();
                 }
 
-                return parent::read($id);
+                return $id;
             }
         };
-        session_set_save_handler($handler);
-        session_start();
+        $auth = new class extends Auth {
+            public static UserSessionHandler $handler;
 
-        return $handler;
+            protected static function sessionHandler(int $user): UserSessionHandler
+            {
+                return self::$handler;
+            }
+        };
+        $auth::$handler = $handler;
+
+        return $auth;
     }
 
     /**

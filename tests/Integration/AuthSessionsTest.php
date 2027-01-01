@@ -60,10 +60,10 @@ final class AuthSessionsTest extends TestCase
 
     public function testEndsEverySessionOfTheUserAndNoOther(): void
     {
-        $laptop = $this->session('7-', ['user' => ['id' => 7]]);
-        $phone = $this->session('7-', ['user' => ['id' => 7]]);
-        $other = $this->session('70-', ['user' => ['id' => 70]]);
-        $anonymous = $this->session('', ['csrf' => 'token']);
+        $laptop = $this->session(7, ['user' => ['id' => 7]]);
+        $phone = $this->session(7, ['user' => ['id' => 7]]);
+        $other = $this->session(70, ['user' => ['id' => 70]]);
+        $anonymous = $this->session(null, ['csrf' => 'token']);
 
         $this->assertSame(2, Auth::endSessions(7));
 
@@ -78,12 +78,12 @@ final class AuthSessionsTest extends TestCase
         session_save_path("2;{$this->root}");
         mkdir("{$this->root}/7/-", 0700, true);
         mkdir("{$this->root}/7/0", 0700, true);
-        $mine = $this->session('7-', ['user' => ['id' => 7]]);
-        $other = $this->session('70-', ['user' => ['id' => 70]]);
+        $mine = $this->session(7, ['user' => ['id' => 7]]);
+        $other = $this->session(70, ['user' => ['id' => 70]]);
 
         $this->assertSame(1, Auth::endSessions(7));
 
-        $this->assertSame([], $this->read($mine));
+        $this->assertFileDoesNotExist("{$this->root}/7/-/sess_{$mine}");
         $this->assertSame(['user' => ['id' => 70]], $this->read($other));
     }
 
@@ -98,15 +98,19 @@ final class AuthSessionsTest extends TestCase
     }
 
     /**
-     * Write a session through PHP's own handler, under a new id with the prefix given.
+     * Write a session, of a user or anonymous, and return its id.
      */
-    private function session(string $prefix, array $data): string
+    private function session(?int $user, array $data): string
     {
-        $id = (string) session_create_id($prefix);
-        session_id($id);
+        if ($user !== null) {
+            session_set_save_handler(new UserSessionHandler($user));
+        }
+        session_id('');
         session_start();
         $_SESSION = $data;
+        $id = (string) session_id();
         session_write_close();
+        session_module_name('files');
 
         return $id;
     }

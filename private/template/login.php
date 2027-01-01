@@ -22,7 +22,7 @@
         <form method="post" action="login" class="login">
           <h2 class="section-title">Log in</h2>
 <?php if (!empty($error)): ?>
-          <p class="login-error">Wrong email or password.</p>
+          <p class="login-error"><?php echo htmlspecialchars($error); ?></p>
 <?php endif; ?>
           <input type="hidden" name="csrf" value="<?php echo htmlspecialchars(Auth::csrfToken()); ?>">
           <div class="field-group">

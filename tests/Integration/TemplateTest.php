@@ -90,6 +90,13 @@ final class TemplateTest extends TestCase
         $this->assertStringContainsString('name="csrf" value="' . $_SESSION['csrf'] . '"', $html);
     }
 
+    public function testTheLoginFormShowsWhyALoginFailedEscaped(): void
+    {
+        $html = View::render('login', ['error' => 'Right & <wrong>']);
+
+        $this->assertStringContainsString('<p class="login-error">Right &amp; &lt;wrong&gt;</p>', $html);
+    }
+
     public function testTheBookmarkFormCarriesTheSessionToken(): void
     {
         $_SESSION['user'] = ['id' => 1, 'username' => 'owner', 'role' => 'user'];

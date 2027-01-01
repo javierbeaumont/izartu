@@ -80,9 +80,9 @@ final class PasswdTest extends TestCase
 
     public function testChangesThePasswordAndEndsTheUsersSessions(): void
     {
-        $laptop = $this->session('1-');
-        $phone = $this->session('1-');
-        $other = $this->session('10-');
+        $laptop = $this->session(1);
+        $phone = $this->session(1);
+        $other = $this->session(10);
 
         [$code, $output] = $this->passwd(['  CLI@Izartu.Test ', 'newsecret1', 'newsecret1']);
 
@@ -153,14 +153,16 @@ final class PasswdTest extends TestCase
     /**
      * Open a session in the test's session directory, as a login does, and return its id.
      */
-    private function session(string $prefix): string
+    private function session(int $user): string
     {
         session_save_path($this->sessions);
-        session_id((string) session_create_id($prefix));
+        session_set_save_handler(new UserSessionHandler($user));
+        session_id('');
         session_start();
         $_SESSION['csrf'] = 'token';
         $id = (string) session_id();
         session_write_close();
+        session_module_name('files');
 
         return $id;
     }

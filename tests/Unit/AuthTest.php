@@ -30,8 +30,10 @@ final class AuthTest extends TestCase
 
     protected function tearDown(): void
     {
-        // The lifecycle tests below destroy the session; the rest of the suite
-        // needs one open (see tests/bootstrap.php).
+        // The rest of the suite needs PHP's own session handler and a session open (see tests/bootstrap.php).
+        session_write_close();
+        session_module_name('files');
+        session_id('');
         Auth::start();
         $_SESSION = [];
     }
@@ -83,6 +85,20 @@ final class AuthTest extends TestCase
         } finally {
             unset($_SERVER['HTTPS']);
         }
+    }
+
+    /**
+     * Regression: PHP's default before 8.6 opened a session under whatever id the browser sent.
+     */
+    public function testAnIdPhpDidNotCreateIsReplaced(): void
+    {
+        $planted = 'planted' . bin2hex(random_bytes(4));
+        Auth::logout();
+        session_id($planted);
+
+        Auth::start();
+
+        $this->assertNotSame($planted, session_id());
     }
 
     public function testIdIsNullForAnonymousAndSetWhenLoggedIn(): void
@@ -184,17 +200,69 @@ final class AuthTest extends TestCase
         $this->assertSame([$real['algo'], $real['options']], [$dummy['algo'], $dummy['options']]);
     }
 
+    /**
+     * Regression: under strict mode, on by default since PHP 8.6, the id had no user prefix, and passwd.php and
+     * deluser.php could not end the session.
+     */
     public function testLoginMovesTheSessionToAnIdThatStartsWithTheUserIdAndKeepsItsData(): void
     {
         $before = session_id();
-        $_SESSION['csrf'] = 'token';
+        $_SESSION['flash'] = 'kept';
 
         self::probe()::probeLogin(self::user());
 
         $this->assertNotSame($before, session_id());
         $this->assertMatchesRegularExpression('/^1-[0-9a-f]{32}$/', (string) session_id());
-        $this->assertSame('token', $_SESSION['csrf']);
+        $this->assertSame('kept', $_SESSION['flash']);
         $this->assertSame(['id' => 1, 'username' => 'owner', 'role' => 'owner'], Auth::user());
+        $this->assertFileDoesNotExist((session_save_path() ?: sys_get_temp_dir()) . "/sess_{$before}");
+    }
+
+    /**
+     * A login that kept the old id would share the session with whoever knew that id, and passwd.php and deluser.php
+     * could not end it.
+     */
+    public function testALoginThatCannotChangeTheSessionIdFails(): void
+    {
+        $auth = new class extends Auth {
+            public static function probeLogin(array $user): void
+            {
+                self::login($user);
+            }
+
+            protected static function sessionHandler(int $user): UserSessionHandler
+            {
+                return new class ($user) extends UserSessionHandler {
+                    public function destroy(string $id): bool
+                    {
+                        return false;
+                    }
+                };
+            }
+        };
+
+        try {
+            // PHP warns too.
+            @$auth::probeLogin(self::user());
+            $this->fail('The login went on.');
+        } catch (RuntimeException $e) {
+            $this->assertSame('PHP could not move the session to a new id.', $e->getMessage());
+        }
+
+        $this->assertFalse(Auth::check());
+    }
+
+    /**
+     * Regression: whoever knew the anonymous session's token knew the logged-in session's too.
+     */
+    public function testLoginReplacesTheCsrfToken(): void
+    {
+        $before = Auth::csrfToken();
+
+        self::probe()::probeLogin(self::user());
+
+        $this->assertFalse(Auth::csrfCheck($before));
+        $this->assertNotSame($before, Auth::csrfToken());
     }
 
     /**

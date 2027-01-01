@@ -27,8 +27,8 @@
 class Auth
 {
     /**
-     * Start the session with hardened cookie parameters. Safe to call more than
-     * once. Must run before any output is sent.
+     * Start the session with hardened cookie parameters and in strict mode, which replaces an id PHP did not create.
+     * Safe to call more than once. Must run before any output is sent.
      *
      * @return void
      */
@@ -45,7 +45,7 @@ class Auth
             'secure'   => !empty($_SERVER['HTTPS']),
         ]);
 
-        session_start();
+        session_start(['use_strict_mode' => 1]);
     }
 
     /**
@@ -121,26 +121,26 @@ class Auth
      * Log a user in: move the session to a new id that starts with the user's id, `<id>-<random>`, and store the user's
      * id, username and role.
      *
-     * The new id prevents session fixation, and its prefix lets `endSessions()` find the user's sessions. The data
-     * moves to the new id, and the old session is deleted.
+     * The new id prevents session fixation, and its prefix lets `endSessions()` find the user's sessions. The old
+     * session is deleted and its data moves to the new id, except the CSRF token, which whoever knew that session
+     * knows.
      *
      * @param array{id: int, username: string, email: string, hash: string, role: string} $user The user row.
      * @return void
-     * @throws RuntimeException When PHP cannot create a session id.
+     * @throws RuntimeException When PHP cannot move the session to a new id.
+     * @throws Error When PHP cannot create the new session's file.
      */
     protected static function login(array $user): void
     {
-        $id = session_create_id($user['id'] . '-');
-        if ($id === false) {
-            throw new RuntimeException('PHP could not create a session id.');
+        // PHP takes a session handler only while no session is open.
+        session_write_close();
+        session_set_save_handler(static::sessionHandler((int) $user['id']));
+        session_start();
+        if (!session_regenerate_id(true)) {
+            throw new RuntimeException('PHP could not move the session to a new id.');
         }
 
-        $data = $_SESSION;
-        session_destroy();
-        session_id($id);
-        session_start();
-        $_SESSION = $data;
-
+        unset($_SESSION['csrf']);
         $_SESSION['user'] = [
             'id' => (int) $user['id'],
             'username' => $user['username'],
@@ -149,10 +149,21 @@ class Auth
     }
 
     /**
+     * The session handler that creates a user's session ids.
+     *
+     * @param int $user The user's id.
+     * @return UserSessionHandler
+     */
+    protected static function sessionHandler(int $user): UserSessionHandler
+    {
+        return new UserSessionHandler($user);
+    }
+
+    /**
      * End every open session of a user by deleting their files; the next request of each finds an empty session.
      *
-     * The sessions are found by their id's prefix (see `login()`). It works with PHP's files session handler only, run
-     * with the web server's `session.save_path` by a user who may read and delete those files.
+     * The sessions are found by their id's prefix (see `UserSessionHandler`). It works with PHP's files session handler
+     * only, run with the web server's `session.save_path` by a user who may read and delete those files.
      *
      * @param int $user The user's id.
      * @return int How many sessions were ended.
