@@ -151,7 +151,6 @@ final class ControllerTest extends TestCase
     public function testARouteThatRedirectsThrowsFromDispatch(): void
     {
         $this->assertSame('/login', self::redirectOf(fn() => Controller::dispatch('/edit/1', '')));
-        $this->assertSame('/', self::redirectOf(fn() => Controller::dispatch('/logout', '')));
     }
 
     public function testANonCanonicalTagListRedirectsToItsCanonicalUrl(): void
@@ -190,10 +189,43 @@ final class ControllerTest extends TestCase
 
     public function testLogoutEndsTheSessionAndGoesHome(): void
     {
-        $_SESSION['user'] = ['id' => 7, 'username' => 'javi', 'role' => 'user'];
+        $_SESSION = ['user' => ['id' => 7, 'username' => 'reader', 'role' => 'user'], 'csrf' => 'token'];
+        $_SERVER['REQUEST_METHOD'] = 'POST';
+        $_POST = ['csrf' => 'token'];
+
+        $this->assertSame('/', self::redirectOf(fn() => Controller::dispatch('/logout', '')));
+        $this->assertFalse(Auth::check());
+    }
+
+    /**
+     * Regression: a link or a redirect on any other site logged the user out.
+     */
+    public function testAGetDoesNotLogOut(): void
+    {
+        $_SESSION = ['user' => ['id' => 7, 'username' => 'reader', 'role' => 'user'], 'csrf' => 'token'];
+
+        $this->assertSame('notfound', Controller::logout()[0]);
+        $this->assertTrue(Auth::check());
+    }
+
+    public function testALogoutWithAWrongTokenSaysTheUserIsStillLoggedIn(): void
+    {
+        $_SESSION = ['user' => ['id' => 7, 'username' => 'reader', 'role' => 'user'], 'csrf' => 'token'];
+        $_SERVER['REQUEST_METHOD'] = 'POST';
+        $_POST = ['csrf' => 'wrong'];
 
         $this->assertSame('/', self::redirectOf(fn() => Controller::logout()));
-        $this->assertFalse(Auth::check());
+        $this->assertTrue(Auth::check());
+        $this->assertSame('You are still logged in; please try again.', Flash::pull());
+    }
+
+    public function testALogoutAfterTheSessionEndedGoesHome(): void
+    {
+        $_SERVER['REQUEST_METHOD'] = 'POST';
+        $_POST = ['csrf' => 'token'];
+
+        $this->assertSame('/', self::redirectOf(fn() => Controller::logout()));
+        $this->assertNull(Flash::pull());
     }
 
     public function testAGetOnAddOpensTheInlineFormOnTheOwnPage(): void
@@ -209,6 +241,9 @@ final class ControllerTest extends TestCase
 
         $this->assertSame('login', $template);
         $this->assertSame([], $vars);
+
+        $_GET = ['expired' => ''];
+        $this->assertSame(['login', ['error' => 'The session expired; please try again.']], Controller::login());
     }
 
     public function testDeleteRefusesAnythingButAPostWithAValidToken(): void

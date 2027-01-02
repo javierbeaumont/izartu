@@ -61,6 +61,15 @@ final class AuthTest extends TestCase
         $this->assertSame(PHP_SESSION_NONE, session_status());
     }
 
+    public function testALogoutWithoutASessionDoesNothing(): void
+    {
+        Auth::logout();
+
+        Auth::logout();
+
+        $this->assertSame(PHP_SESSION_NONE, session_status());
+    }
+
     public function testTheCsrfTokenOpensASession(): void
     {
         Auth::logout();
@@ -78,8 +87,8 @@ final class AuthTest extends TestCase
 
         $cookie = session_get_cookie_params();
 
-        $this->assertSame([true, 'Lax', '/', false], [
-            $cookie['httponly'], $cookie['samesite'], $cookie['path'], $cookie['secure'],
+        $this->assertSame([SESSION_DAYS * 86400, true, 'Lax', '/', false], [
+            $cookie['lifetime'], $cookie['httponly'], $cookie['samesite'], $cookie['path'], $cookie['secure'],
         ]);
     }
 
@@ -113,14 +122,14 @@ final class AuthTest extends TestCase
 
     /**
      * @return array<string, array{int|null, bool}> The seconds since the session's last use, null when it holds none,
-     *   and whether its user is still logged in, with a lifetime of 100 seconds.
+     *   and whether its user is still logged in.
      */
     public static function idleTimes(): array
     {
         return [
             'no last use, as in a session older than the check' => [null, true],
-            'within the lifetime' => [50, true],
-            'past the lifetime' => [200, false],
+            'within the lifetime' => [SESSION_DAYS * 86400 - 60, true],
+            'past the lifetime' => [SESSION_DAYS * 86400 + 60, false],
         ];
     }
 
@@ -134,18 +143,13 @@ final class AuthTest extends TestCase
         $id = session_id();
         $file = (session_save_path() ?: sys_get_temp_dir()) . "/sess_{$id}";
         session_write_close();
-        $lifetime = ini_set('session.gc_maxlifetime', '100');
 
-        try {
-            Auth::start();
+        Auth::start();
 
-            $this->assertSame($kept, Auth::check());
-            $this->assertSame($kept, session_id() === $id);
-            $this->assertSame($kept, is_file($file));
-        } finally {
-            session_write_close();
-            ini_set('session.gc_maxlifetime', (string) $lifetime);
-        }
+        $this->assertSame($kept, Auth::check());
+        $this->assertSame($kept, session_id() === $id);
+        $this->assertSame($kept, is_file($file));
+        $this->assertSame((string) (SESSION_DAYS * 86400), ini_get('session.gc_maxlifetime'));
     }
 
     public function testIdIsNullForAnonymousAndSetWhenLoggedIn(): void

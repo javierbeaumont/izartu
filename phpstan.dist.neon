@@ -28,5 +28,6 @@ parameters:
         - DB_SSL_VERIFY_CERT
         - DEBUG
         - PAGE_SIZE
+        - SESSION_DAYS
         - CLOUD_SIZE
         - TAGS_PAGE_SIZE

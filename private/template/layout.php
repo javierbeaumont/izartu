@@ -40,7 +40,10 @@
 <?php if (Auth::check()): ?>
 <?php $own = 'user/' . rawurlencode(Auth::user()['username']); ?>
           <a href="<?php echo htmlspecialchars($own); ?>">My bookmarks</a>
-          <a href="logout">Logout</a>
+          <form method="post" action="logout">
+            <input type="hidden" name="csrf" value="<?php echo htmlspecialchars(Auth::csrfToken()); ?>">
+            <button type="submit">Logout</button>
+          </form>
           <a class="button" href="<?php echo htmlspecialchars($own); ?>?add">Add bookmark</a>
 <?php else: ?>
           <a href="login">Login</a>

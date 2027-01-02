@@ -40,10 +40,7 @@ if (DEBUG) {
     error_reporting(E_ALL);
 }
 
-// An anonymous visit needs no session: the login form opens its own.
-if (isset($_COOKIE[session_name()])) {
-    Auth::start();
-}
+Auth::resume();
 
 // The pages change with each login and each bookmark.
 header('Cache-Control: no-store, no-cache, must-revalidate');

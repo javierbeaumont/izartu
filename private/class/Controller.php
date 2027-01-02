@@ -40,7 +40,7 @@ class Controller
      * - `/user/NAME` The feed filtered by one user (your own page shows your private bookmarks too when logged in).
      *                `/user/me` is a reserved alias for the logged-in user's own page.
      * - `/login`     Login form (GET) + handler (POST).
-     * - `/logout`    Destroy the session, redirect home.
+     * - `/logout`    Destroy the session, redirect home (POST action).
      * - `/add`       Create bookmark (POST action). Login required.
      * - `/edit/ID`   Save bookmark (POST action). Owner/admin only.
      * - `/delete/ID` Delete bookmark (POST action). Owner/admin only.
@@ -241,14 +241,20 @@ class Controller
     /**
      * Login: show the form (GET) or process it (POST).
      *
-     * On a valid POST (CSRF token plus credentials) the user is logged in and redirected to their own page. Otherwise
-     * the form is shown, with the reason in `error` after a failed attempt.
+     * On a valid POST (CSRF token plus credentials) the user is logged in and redirected to their own page. A POST
+     * without a session is redirected to the form. Otherwise the form is shown, with the reason in `error` after a
+     * failed attempt.
      *
      * @return array{0: string, 1: array<string, mixed>} Template name and its variables.
      */
     public static function login(): array
     {
         if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+            // The browser sends no cookie with another site's form: a session opened now would replace the user's own.
+            if (session_status() !== PHP_SESSION_ACTIVE) {
+                self::redirect(BASE . '/login?expired');
+            }
+
             if (!Auth::csrfCheck(Input::post('csrf'))) {
                 return ['login', ['error' => 'The session expired; please try again.']];
             }
@@ -262,17 +268,27 @@ class Controller
             return ['login', ['error' => 'Wrong email or password.']];
         }
 
-        return ['login', []];
+        return ['login', Input::has('expired') ? ['error' => 'The session expired; please try again.'] : []];
     }
 
     /**
-     * Logout: destroy the session and redirect to the home page.
+     * Logout (POST action): destroy the session and redirect to the home page. No other site can log the user out: with
+     * a wrong CSRF token they stay logged in and a message on the home page says so, and a GET renders the 404 view.
      *
-     * @return never
+     * @return array{0: string, 1: array<string, mixed>} Template name and its variables.
      */
-    public static function logout(): never
+    public static function logout(): array
     {
-        Auth::logout();
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            return self::notFound();
+        }
+
+        if (Auth::check() && !Auth::csrfCheck(Input::post('csrf'))) {
+            Flash::set('You are still logged in; please try again.');
+        } else {
+            Auth::logout();
+        }
+
         self::redirect(BASE . '/');
     }
 

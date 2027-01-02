@@ -169,12 +169,22 @@ main.wrap {
   font-size: var(--text-md);
 }
 
-.site-header nav a {
+.site-header nav a,
+.site-header nav button {
   color: var(--muted);
 }
 
-.site-header nav a:hover {
+.site-header nav a:hover,
+.site-header nav button:hover {
   color: var(--fg);
+}
+
+.site-header nav button {
+  padding: 0;
+  background: none;
+  border: none;
+  cursor: pointer;
+  transition: color var(--motion);
 }
 
 .button {

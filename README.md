@@ -59,11 +59,14 @@ upgrade; a patch (`0.0.1`) only fixes, so the Docker install takes it with `dock
 ## Known limitations
 
 * Users are managed from the command line only ([Managing users](#managing-users)): there are scripts to add a user,
-  change their password and delete them, but none to list the users or change a role.
+  change their password and delete them, but none to list the users or change a role. A role changed in the database
+  takes effect at the user's next login: to apply it at once, delete their session files, `sess_<user id>-*` (in `/tmp`
+  in the Docker image).
 * No search over titles, links or descriptions: bookmarks are found by tag or by user.
 * No import or export of bookmarks, no bookmarklet or browser extension, and no API: bookmarks are added in the web
   form.
-* Login attempts are not rate limited: limit them in front of the app, in the web server or a reverse proxy.
+* Requests to `/login` are not rate limited: limit them in front of the app, in the web server or a reverse proxy. Each
+  GET without an open session also leaves a session file on the disk.
 
 ## Requirements
 
@@ -384,6 +387,7 @@ tracked files:
 | `PAGE_SIZE`          | `10`                                | Bookmarks per feed page                 |
 | `TAGS_PAGE_SIZE`     | `100`                               | Tags per page of the tag index          |
 | `CLOUD_SIZE`         | `50`                                | Tags in the cloud, the most used        |
+| `SESSION_DAYS`       | `14`                                | Days a session lasts without use        |
 | `BASE`               | detected from the request           | The base path: empty at a domain root   |
 | `VERSION`            | read from the tree                  | The running source, named in the footer |
 | `DEBUG`              | `0`                                 | Debug mode                              |
@@ -400,6 +404,11 @@ CA, and changes the default of `DB_SSL_VERIFY_CERT` to `1`. `DB_SSL_ENABLED=0` l
 
 `TIMEZONE` takes a name from [PHP's list](https://www.php.net/timezones), such as `Europe/Madrid`; a name PHP does not
 know stops the app.
+
+`SESSION_DAYS` goes from 1 to 400 and counts from the last visit, or from up to an hour before it. Without Docker, PHP's
+session files may be deleted sooner. On Debian and its derivatives, a timer does it after the `session.gc_maxlifetime`
+in `php.ini`, 24 minutes by default: raise it to `SESSION_DAYS` in seconds, `1209600` for 14. Any other PHP app that
+keeps its sessions in the same directory does it after its own `session.gc_maxlifetime`.
 
 `BASE` is `/bookmarks` for an install under that path; set it only behind a proxy that serves the app under a path the
 request does not carry.

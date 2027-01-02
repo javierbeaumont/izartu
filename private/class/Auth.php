@@ -28,8 +28,8 @@ class Auth
 {
     /**
      * Start the session with hardened cookie parameters and in strict mode, which replaces an id PHP did not create. A
-     * session unused for longer than `session.gc_maxlifetime` starts empty, under a new id. Safe to call more than
-     * once. Must run before any output is sent.
+     * session unused for more than `SESSION_DAYS` starts empty, under a new id. Safe to call more than once. Must run
+     * before any output is sent.
      *
      * @return void
      */
@@ -39,24 +39,87 @@ class Auth
             return;
         }
 
+        $lifetime = SESSION_DAYS * 86400;
+
         session_set_cookie_params([
+            'lifetime' => $lifetime,
             'path'     => BASE === '' ? '/' : BASE,
             'httponly' => true,
             'samesite' => 'Lax',
             'secure'   => !empty($_SERVER['HTTPS']),
         ]);
 
-        session_start(['use_strict_mode' => 1, 'cache_limiter' => '']);
+        session_start(['use_strict_mode' => 1, 'cache_limiter' => '', 'gc_maxlifetime' => $lifetime]);
+        self::renew($lifetime);
+    }
 
-        // PHP deletes expired sessions only now and then, as other sessions start.
-        $lastUse = $_SESSION['last_use'] ?? null;
+    /**
+     * Start the session the request's cookie names, or delete the cookie if that session is over. The request then goes
+     * on without a session: an anonymous visit needs none, and the login form opens its own.
+     *
+     * @return void
+     */
+    public static function resume(): void
+    {
+        $id = $_COOKIE[(string) session_name()] ?? null;
 
-        if (is_int($lastUse) && time() - $lastUse > (int) ini_get('session.gc_maxlifetime')) {
-            $_SESSION = [];
-            session_regenerate_id(true);
+        if ($id === null) {
+            return;
         }
 
-        $_SESSION['last_use'] = time();
+        self::start();
+
+        if (session_id() !== $id) {
+            self::logout();
+        }
+    }
+
+    /**
+     * End the session just started if it has been unused for too long; otherwise, note its use and send its cookie
+     * again, at most once an hour.
+     *
+     * PHP deletes expired sessions only now and then, as other sessions start, and sends the cookie only with a new id.
+     *
+     * @param int $lifetime How many seconds a session lasts without use.
+     * @return void
+     */
+    private static function renew(int $lifetime): void
+    {
+        $now = time();
+        $lastUse = $_SESSION['last_use'] ?? null;
+
+        if (!is_int($lastUse)) {
+            $_SESSION['last_use'] = $now;
+        } elseif ($now - $lastUse > $lifetime) {
+            $_SESSION = ['last_use' => $now];
+            session_regenerate_id(true);
+        } elseif ($now - $lastUse > 3600) {
+            $_SESSION['last_use'] = $now;
+            self::sendCookie((string) session_id(), $now + $lifetime);
+        }
+    }
+
+    /**
+     * Send the session's cookie, with the parameters `start()` set, in place of any the response already has.
+     *
+     * @param string $id The session's id, empty to delete the cookie.
+     * @param int $expires When the cookie expires, as a Unix timestamp.
+     * @return void
+     */
+    private static function sendCookie(string $id, int $expires): void
+    {
+        $params = session_get_cookie_params();
+
+        // The app sends no other cookie.
+        header_remove('Set-Cookie');
+        setcookie((string) session_name(), $id, [
+            'expires' => $expires,
+            'path' => $params['path'],
+            'domain' => $params['domain'],
+            'secure' => $params['secure'],
+            'httponly' => $params['httponly'],
+            'samesite' => $params['samesite'],
+        ]);
     }
 
     /**
@@ -171,7 +234,7 @@ class Auth
     }
 
     /**
-     * End every open session of a user by deleting their files; the next request of each finds an empty session.
+     * End every open session of a user by deleting their files; the next request of each is anonymous.
      *
      * The sessions are found by their id's prefix (see `UserSessionHandler`). It works with PHP's files session handler
      * only, run with the web server's `session.save_path` by a user who may read and delete those files.
@@ -239,17 +302,7 @@ class Auth
         $_SESSION = [];
 
         if (ini_get('session.use_cookies')) {
-            $params = session_get_cookie_params();
-
-            setcookie(
-                (string) session_name(),
-                '',
-                time() - 42000,
-                $params['path'],
-                $params['domain'],
-                $params['secure'],
-                $params['httponly'],
-            );
+            self::sendCookie('', time() - 42000);
         }
 
         session_destroy();

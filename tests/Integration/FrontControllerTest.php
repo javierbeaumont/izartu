@@ -129,48 +129,112 @@ final class FrontControllerTest extends TestCase
         $this->assertCount(1, preg_grep('/^Set-Cookie: PHPSESSID=/i', $headers));
         $this->assertCount(1, $this->sessionFiles());
         $this->assertSame(1, preg_match('/name="csrf" value="([0-9a-f]{64})"/', $body, $match));
-        $this->assertStringContainsString($match[1], (string) file_get_contents($this->sessionFiles()[0]));
+        $session = (string) file_get_contents($this->sessionFiles()[0]);
+        $this->assertStringContainsString($match[1], $session);
+        $this->assertStringContainsString('last_use|i:', $session);
         $this->assertContains('Cache-Control: no-store, no-cache, must-revalidate', $headers);
     }
 
-    public function testASessionCookieKeepsTheUserLoggedInAndRenewsTheSession(): void
+    public function testASessionCookieKeepsTheUserLoggedIn(): void
+    {
+        $id = $this->loggedInSession(time() - 3500);
+
+        [$headers, $body] = $this->request(['DEBUG' => ''], '/', "PHPSESSID={$id}");
+
+        $this->assertStringContainsString('<button type="submit">Logout</button>', $body);
+        $this->assertSame([], preg_grep('/^Set-Cookie:/i', $headers));
+    }
+
+    public function testAnHourAfterItsLastUseTheSessionAndItsCookieAreRenewed(): void
     {
         $start = time();
+        $id = $this->loggedInSession($start - 3700);
+
+        $env = ['DEBUG' => '', 'SESSION_DAYS' => '3', 'BASE' => '/bookmarks'];
+        [$headers] = $this->request($env, '/bookmarks/', "PHPSESSID={$id}");
+
+        $session = (string) file_get_contents("{$this->sessions}/sess_{$id}");
+        $this->assertSame(1, preg_match('/last_use\|i:(\d+);/', $session, $lastUse));
+        $this->assertGreaterThanOrEqual($start, (int) $lastUse[1]);
+
+        $cookies = array_values((array) preg_grep('/^Set-Cookie:/i', $headers));
+        $this->assertCount(1, $cookies);
+        $this->assertSame(1, preg_match(
+            "/^Set-Cookie: PHPSESSID={$id}; expires=([^;]+); Max-Age=\d+; path=\/bookmarks; HttpOnly; SameSite=Lax$/i",
+            $cookies[0],
+            $cookie,
+        ));
+        $this->assertSame((int) $lastUse[1] + 3 * 86400, strtotime($cookie[1]));
+    }
+
+    /**
+     * Regression: a cookie with a made-up id left a new session file on every request.
+     */
+    public function testACookieWhoseSessionIsGoneIsDeletedAndLeavesNoSession(): void
+    {
+        [$headers, $body] = $this->request(['DEBUG' => ''], '/', 'PHPSESSID=7-' . bin2hex(random_bytes(16)));
+
+        $this->assertStringContainsString(' 200 ', $headers[0]);
+        $this->assertStringContainsString('<a href="login">Login</a>', $body);
+        $this->assertCount(1, preg_grep('/^Set-Cookie:/i', $headers));
+        $this->assertCount(1, preg_grep('/^Set-Cookie: PHPSESSID=deleted;/i', $headers));
+        $this->assertSame([], $this->sessionFiles());
+    }
+
+    public function testTheLoginFormReplacesACookieWhoseSessionIsGone(): void
+    {
+        $id = '7-' . bin2hex(random_bytes(16));
+
+        [$headers] = $this->request(['DEBUG' => ''], '/login', "PHPSESSID={$id}");
+
+        $this->assertCount(1, $this->sessionFiles());
+        $new = substr(basename($this->sessionFiles()[0]), strlen('sess_'));
+        $this->assertNotSame($id, $new);
+        $this->assertCount(1, preg_grep('/^Set-Cookie:/i', $headers));
+        $this->assertCount(1, preg_grep("/^Set-Cookie: PHPSESSID={$new};/i", $headers));
+    }
+
+    /**
+     * Regression: another site's form, sent to `/login` without the user's cookie, got a new one that replaced it and
+     * so logged the user out.
+     */
+    public function testALoginWithoutASessionOpensNone(): void
+    {
+        [$headers] = $this->request(['DEBUG' => ''], '/login', '', ['csrf' => 'token', 'email' => 'a@b.test']);
+
+        $this->assertContains('Location: /login?expired', $headers);
+        $this->assertSame([], preg_grep('/^Set-Cookie:/i', $headers));
+        $this->assertSame([], $this->sessionFiles());
+    }
+
+    public function testALogoutDeletesTheSessionAndItsCookie(): void
+    {
+        $id = $this->loggedInSession(time() - 3700);
+
+        [$headers] = $this->request(['DEBUG' => ''], '/logout', "PHPSESSID={$id}", ['csrf' => 'token']);
+
+        $this->assertContains('Location: /', $headers);
+        $this->assertSame([], $this->sessionFiles());
+        $this->assertCount(1, preg_grep('/^Set-Cookie:/i', $headers));
+        $this->assertCount(1, preg_grep('/^Set-Cookie: PHPSESSID=deleted;.* Max-Age=0;/i', $headers));
+    }
+
+    /**
+     * Write the session file of a logged-in user, with `token` as its CSRF token.
+     *
+     * @param int $lastUse When the session was last used, as a Unix timestamp.
+     * @return string The session's id.
+     */
+    private function loggedInSession(int $lastUse): string
+    {
         $id = '7-' . bin2hex(random_bytes(16));
         $user = ['id' => 7, 'username' => 'reader', 'role' => 'user'];
         file_put_contents(
             "{$this->sessions}/sess_{$id}",
-            'user|' . serialize($user) . 'last_use|' . serialize($start - 60),
+            'user|' . serialize($user) . 'csrf|' . serialize('token') . 'last_use|' . serialize($lastUse),
         );
 
-        [$headers, $body] = $this->request(['DEBUG' => ''], '/', "PHPSESSID={$id}");
-
-        $this->assertStringContainsString('<a href="logout">Logout</a>', $body);
-        $this->assertSame([], preg_grep('/^Set-Cookie:/i', $headers));
-        $session = (string) file_get_contents("{$this->sessions}/sess_{$id}");
-        $this->assertSame(1, preg_match('/last_use\|i:(\d+);/', $session, $match));
-        $this->assertGreaterThanOrEqual($start, (int) $match[1]);
-    }
-
-    public function testACookieWhoseSessionIsGoneIsAnAnonymousVisitUnderANewId(): void
-    {
-        $id = '7-' . bin2hex(random_bytes(16));
-
-        [$headers, $body] = $this->request(['DEBUG' => ''], '/', "PHPSESSID={$id}");
-
-        $this->assertStringContainsString(' 200 ', $headers[0]);
-        $this->assertStringContainsString('<a href="login">Login</a>', $body);
-        $this->assertCount(1, preg_grep('/^Set-Cookie: PHPSESSID=/i', $headers));
-        $this->assertFileDoesNotExist("{$this->sessions}/sess_{$id}");
-    }
-
-    public function testALogoutWithoutASessionGoesHomeWithoutAWarning(): void
-    {
-        [$headers, , $logged] = $this->request(['DEBUG' => ''], '/logout');
-
-        $this->assertContains('Location: /', $headers);
-        $this->assertSame([], preg_grep('/^Set-Cookie:/i', $headers));
-        $this->assertStringNotContainsString('PHP Warning', $logged);
+        return $id;
     }
 
     /**
@@ -188,9 +252,10 @@ final class FrontControllerTest extends TestCase
      * @param array<string, string> $env Variables to set on top of the current environment.
      * @param string $path The page's path.
      * @param string $cookie The `Cookie` header, empty for none.
+     * @param array<string, string> $post The fields to send with a POST, empty for a GET.
      * @return array{list<string>, string, string} The response headers, its body and what the server logged.
      */
-    private function request(array $env, string $path = '/', string $cookie = ''): array
+    private function request(array $env, string $path = '/', string $cookie = '', array $post = []): array
     {
         do {
             $port = random_int(20000, 40000);
@@ -220,7 +285,12 @@ final class FrontControllerTest extends TestCase
             stream_context_create(['http' => [
                 'ignore_errors' => true,
                 'follow_location' => 0,
-                'header' => $cookie === '' ? [] : ["Cookie: {$cookie}"],
+                'method' => $post === [] ? 'GET' : 'POST',
+                'header' => [
+                    ...($cookie === '' ? [] : ["Cookie: {$cookie}"]),
+                    ...($post === [] ? [] : ['Content-Type: application/x-www-form-urlencoded']),
+                ],
+                'content' => http_build_query($post),
             ]]),
         );
         $this->assertIsResource($response, 'the server answers');

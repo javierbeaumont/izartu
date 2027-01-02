@@ -15,6 +15,7 @@ services:
       DB_USER: ${DB_USER:-}
       DEBUG: ${DEBUG:-}
       PAGE_SIZE: ${PAGE_SIZE:-}
+      SESSION_DAYS: ${SESSION_DAYS:-}
       TAGS_PAGE_SIZE: ${TAGS_PAGE_SIZE:-}
       TIMEZONE: ${TIMEZONE:-}
       VERSION: ${VERSION:-}

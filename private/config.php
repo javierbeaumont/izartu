@@ -73,6 +73,9 @@ define('CLOUD_SIZE', max(1, (int) env('CLOUD_SIZE', '50')));
 /** Bookmarks per page on the feed. */
 define('PAGE_SIZE', max(1, (int) env('PAGE_SIZE', '10')));
 
+/** Days a session lasts without use, 400 at most: Chrome keeps no cookie longer. */
+define('SESSION_DAYS', min(400, max(1, (int) env('SESSION_DAYS', '14'))));
+
 /** Tags per page on the tag index (`/tags`). */
 define('TAGS_PAGE_SIZE', max(1, (int) env('TAGS_PAGE_SIZE', '100')));
 

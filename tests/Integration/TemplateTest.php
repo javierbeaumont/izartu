@@ -97,14 +97,20 @@ final class TemplateTest extends TestCase
         $this->assertStringContainsString('<p class="login-error">Right &amp; &lt;wrong&gt;</p>', $html);
     }
 
-    public function testTheBookmarkFormCarriesTheSessionToken(): void
+    public function testTheBookmarkAndLogoutFormsCarryTheSessionToken(): void
     {
         $_SESSION['user'] = ['id' => 1, 'username' => 'owner', 'role' => 'user'];
         $_GET = ['add' => ''];
 
         $html = self::page('/user/owner');
 
-        $this->assertStringContainsString('name="csrf" value="' . $_SESSION['csrf'] . '"', $html);
+        foreach (['add', 'logout'] as $action) {
+            $this->assertMatchesRegularExpression(
+                "/action=\"{$action}\"[^>]*>\\s*<input type=\"hidden\" name=\"csrf\" value=\"{$_SESSION['csrf']}\">/",
+                $html,
+                $action,
+            );
+        }
     }
 
     /**
