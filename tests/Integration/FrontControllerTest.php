@@ -21,7 +21,7 @@
 
 use PHPUnit\Framework\TestCase;
 
-final class FailurePageTest extends TestCase
+final class FrontControllerTest extends TestCase
 {
     private const DB = 'izartu_migration_test';
 
@@ -29,6 +29,14 @@ final class FailurePageTest extends TestCase
     private $server = null;
 
     private string $logFile = '';
+
+    private string $sessions = '';
+
+    protected function setUp(): void
+    {
+        $this->sessions = sys_get_temp_dir() . '/izartu-sessions-' . bin2hex(random_bytes(4));
+        mkdir($this->sessions);
+    }
 
     protected function tearDown(): void
     {
@@ -40,6 +48,9 @@ final class FailurePageTest extends TestCase
         if (is_file($this->logFile)) {
             unlink($this->logFile);
         }
+
+        array_map('unlink', $this->sessionFiles());
+        rmdir($this->sessions);
     }
 
     public function testAnUnreachableDatabaseAnswers503AndKeepsTheCauseInTheLog(): void
@@ -98,12 +109,88 @@ final class FailurePageTest extends TestCase
     }
 
     /**
-     * Request the home page from PHP's built-in server, with the front controller as its router.
+     * Regression: every request without a session cookie created a session file, so a crawler could fill the disk.
+     */
+    public function testAnAnonymousVisitOpensNoSession(): void
+    {
+        [$headers, $body] = $this->request(['DEBUG' => '']);
+
+        $this->assertStringContainsString(' 200 ', $headers[0]);
+        $this->assertStringContainsString('<a href="login">Login</a>', $body);
+        $this->assertSame([], preg_grep('/^Set-Cookie:/i', $headers));
+        $this->assertSame([], $this->sessionFiles());
+        $this->assertContains('Cache-Control: no-store, no-cache, must-revalidate', $headers);
+    }
+
+    public function testTheLoginFormOpensASessionForItsToken(): void
+    {
+        [$headers, $body] = $this->request(['DEBUG' => ''], '/login');
+
+        $this->assertCount(1, preg_grep('/^Set-Cookie: PHPSESSID=/i', $headers));
+        $this->assertCount(1, $this->sessionFiles());
+        $this->assertSame(1, preg_match('/name="csrf" value="([0-9a-f]{64})"/', $body, $match));
+        $this->assertStringContainsString($match[1], (string) file_get_contents($this->sessionFiles()[0]));
+        $this->assertContains('Cache-Control: no-store, no-cache, must-revalidate', $headers);
+    }
+
+    public function testASessionCookieKeepsTheUserLoggedInAndRenewsTheSession(): void
+    {
+        $start = time();
+        $id = '7-' . bin2hex(random_bytes(16));
+        $user = ['id' => 7, 'username' => 'reader', 'role' => 'user'];
+        file_put_contents(
+            "{$this->sessions}/sess_{$id}",
+            'user|' . serialize($user) . 'last_use|' . serialize($start - 60),
+        );
+
+        [$headers, $body] = $this->request(['DEBUG' => ''], '/', "PHPSESSID={$id}");
+
+        $this->assertStringContainsString('<a href="logout">Logout</a>', $body);
+        $this->assertSame([], preg_grep('/^Set-Cookie:/i', $headers));
+        $session = (string) file_get_contents("{$this->sessions}/sess_{$id}");
+        $this->assertSame(1, preg_match('/last_use\|i:(\d+);/', $session, $match));
+        $this->assertGreaterThanOrEqual($start, (int) $match[1]);
+    }
+
+    public function testACookieWhoseSessionIsGoneIsAnAnonymousVisitUnderANewId(): void
+    {
+        $id = '7-' . bin2hex(random_bytes(16));
+
+        [$headers, $body] = $this->request(['DEBUG' => ''], '/', "PHPSESSID={$id}");
+
+        $this->assertStringContainsString(' 200 ', $headers[0]);
+        $this->assertStringContainsString('<a href="login">Login</a>', $body);
+        $this->assertCount(1, preg_grep('/^Set-Cookie: PHPSESSID=/i', $headers));
+        $this->assertFileDoesNotExist("{$this->sessions}/sess_{$id}");
+    }
+
+    public function testALogoutWithoutASessionGoesHomeWithoutAWarning(): void
+    {
+        [$headers, , $logged] = $this->request(['DEBUG' => ''], '/logout');
+
+        $this->assertContains('Location: /', $headers);
+        $this->assertSame([], preg_grep('/^Set-Cookie:/i', $headers));
+        $this->assertStringNotContainsString('PHP Warning', $logged);
+    }
+
+    /**
+     * @return list<string> The session files in the test's directory.
+     */
+    private function sessionFiles(): array
+    {
+        return glob("{$this->sessions}/sess_*") ?: [];
+    }
+
+    /**
+     * Request a page from PHP's built-in server, with the front controller as its router and
+     * `session.cache_limiter=public`, which lets browsers cache the pages with a session.
      *
      * @param array<string, string> $env Variables to set on top of the current environment.
+     * @param string $path The page's path.
+     * @param string $cookie The `Cookie` header, empty for none.
      * @return array{list<string>, string, string} The response headers, its body and what the server logged.
      */
-    private function request(array $env): array
+    private function request(array $env, string $path = '/', string $cookie = ''): array
     {
         do {
             $port = random_int(20000, 40000);
@@ -111,7 +198,10 @@ final class FailurePageTest extends TestCase
 
         $this->logFile = (string) tempnam(sys_get_temp_dir(), 'izartu-log-');
         $this->server = proc_open(
-            [PHP_BINARY, '-d', 'error_log=' . $this->logFile, '-S', '127.0.0.1:' . $port, PUBLIC_DIR . 'index.php'],
+            [
+                PHP_BINARY, '-d', 'error_log=' . $this->logFile, '-d', 'session.save_path=' . $this->sessions,
+                '-d', 'session.cache_limiter=public', '-S', '127.0.0.1:' . $port, PUBLIC_DIR . 'index.php',
+            ],
             [1 => ['file', '/dev/null', 'w'], 2 => ['file', '/dev/null', 'w']],
             $pipes,
             PUBLIC_DIR,
@@ -124,10 +214,14 @@ final class FailurePageTest extends TestCase
         }
 
         $response = fopen(
-            'http://127.0.0.1:' . $port . '/',
+            'http://127.0.0.1:' . $port . $path,
             'r',
             false,
-            stream_context_create(['http' => ['ignore_errors' => true]]),
+            stream_context_create(['http' => [
+                'ignore_errors' => true,
+                'follow_location' => 0,
+                'header' => $cookie === '' ? [] : ["Cookie: {$cookie}"],
+            ]]),
         );
         $this->assertIsResource($response, 'the server answers');
         $headers = stream_get_meta_data($response)['wrapper_data'];

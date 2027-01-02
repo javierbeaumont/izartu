@@ -61,6 +61,16 @@ final class AuthTest extends TestCase
         $this->assertSame(PHP_SESSION_NONE, session_status());
     }
 
+    public function testTheCsrfTokenOpensASession(): void
+    {
+        Auth::logout();
+
+        $token = Auth::csrfToken();
+
+        $this->assertSame(PHP_SESSION_ACTIVE, session_status());
+        $this->assertTrue(Auth::csrfCheck($token));
+    }
+
     public function testTheSessionCookieIsHardened(): void
     {
         Auth::logout();
@@ -99,6 +109,43 @@ final class AuthTest extends TestCase
         Auth::start();
 
         $this->assertNotSame($planted, session_id());
+    }
+
+    /**
+     * @return array<string, array{int|null, bool}> The seconds since the session's last use, null when it holds none,
+     *   and whether its user is still logged in, with a lifetime of 100 seconds.
+     */
+    public static function idleTimes(): array
+    {
+        return [
+            'no last use, as in a session older than the check' => [null, true],
+            'within the lifetime' => [50, true],
+            'past the lifetime' => [200, false],
+        ];
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('idleTimes')]
+    public function testASessionUnusedForLongerThanItsLifetimeIsOver(?int $idle, bool $kept): void
+    {
+        $_SESSION = ['user' => self::user()];
+        if ($idle !== null) {
+            $_SESSION['last_use'] = time() - $idle;
+        }
+        $id = session_id();
+        $file = (session_save_path() ?: sys_get_temp_dir()) . "/sess_{$id}";
+        session_write_close();
+        $lifetime = ini_set('session.gc_maxlifetime', '100');
+
+        try {
+            Auth::start();
+
+            $this->assertSame($kept, Auth::check());
+            $this->assertSame($kept, session_id() === $id);
+            $this->assertSame($kept, is_file($file));
+        } finally {
+            session_write_close();
+            ini_set('session.gc_maxlifetime', (string) $lifetime);
+        }
     }
 
     public function testIdIsNullForAnonymousAndSetWhenLoggedIn(): void

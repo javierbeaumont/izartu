@@ -27,8 +27,9 @@
 class Auth
 {
     /**
-     * Start the session with hardened cookie parameters and in strict mode, which replaces an id PHP did not create.
-     * Safe to call more than once. Must run before any output is sent.
+     * Start the session with hardened cookie parameters and in strict mode, which replaces an id PHP did not create. A
+     * session unused for longer than `session.gc_maxlifetime` starts empty, under a new id. Safe to call more than
+     * once. Must run before any output is sent.
      *
      * @return void
      */
@@ -45,7 +46,17 @@ class Auth
             'secure'   => !empty($_SERVER['HTTPS']),
         ]);
 
-        session_start(['use_strict_mode' => 1]);
+        session_start(['use_strict_mode' => 1, 'cache_limiter' => '']);
+
+        // PHP deletes expired sessions only now and then, as other sessions start.
+        $lastUse = $_SESSION['last_use'] ?? null;
+
+        if (is_int($lastUse) && time() - $lastUse > (int) ini_get('session.gc_maxlifetime')) {
+            $_SESSION = [];
+            session_regenerate_id(true);
+        }
+
+        $_SESSION['last_use'] = time();
     }
 
     /**
@@ -215,25 +226,29 @@ class Auth
     }
 
     /**
-     * Log the current user out: clear and destroy the session and its cookie.
+     * Log the current user out: clear and destroy the session and its cookie. Without a session, do nothing.
      *
      * @return void
      */
     public static function logout(): void
     {
+        if (session_status() !== PHP_SESSION_ACTIVE) {
+            return;
+        }
+
         $_SESSION = [];
 
         if (ini_get('session.use_cookies')) {
-            $c = session_get_cookie_params();
+            $params = session_get_cookie_params();
 
             setcookie(
                 (string) session_name(),
                 '',
                 time() - 42000,
-                $c['path'],
-                $c['domain'],
-                $c['secure'],
-                $c['httponly'],
+                $params['path'],
+                $params['domain'],
+                $params['secure'],
+                $params['httponly'],
             );
         }
 
@@ -306,12 +321,15 @@ class Auth
     }
 
     /**
-     * The per-session CSRF token, created on first use.
+     * The per-session CSRF token, created on first use, with the session if there is none. Must run before any output
+     * is sent.
      *
      * @return string A 64-character hex token.
      */
     public static function csrfToken(): string
     {
+        self::start();
+
         $token = $_SESSION['csrf'] ?? null;
 
         if (!is_string($token) || $token === '') {
