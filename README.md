@@ -3,10 +3,21 @@
 ![Dependencies: 0][b-deps] [![Tests][b-tests]][w-tests] [![OpenSSF Scorecard][b-scorecard]][scorecard] [![Latest
 release][b-rel]][rel] [![License: AGPLv3][b-lic]][lic]
 
-izartu is a lightweight, self-hosted web bookmark manager based on tags: your bookmarks are private by default, and
-making one public shares it on your instance's feed.
+izartu is a lightweight, self-hosted bookmark manager based on tags. Every bookmark is private by default; making one
+public shares it on your instance's feed, tag pages and tag cloud. Plain PHP and MySQL, zero runtime dependencies,
+released under the GNU AGPLv3.
 
-[Website](https://izartu.org) · [Atom feed](https://izartu.org/atom.xml)
+* **Personal first, social second.** Every bookmark is private (only you) or public (anyone who visits your instance).
+  The public feed, tag pages and tag cloud emerge from personal use.
+* **Self-contained.** No build step, no framework to upgrade, nothing to `npm install`. A production install is just
+  izartu's files, PHP and MySQL.
+* **Yours.** Self-hosted and AGPL-licensed: your bookmarks live on your server, and so does the public layer, scoped to
+  your instance.
+
+[Website](https://izartu.org) · [Atom feed](https://izartu.org/atom.xml) ·
+[Releases](https://github.com/javierbeaumont/izartu/releases) ·
+[Docker Hub](https://hub.docker.com/r/javierbeaumont/izartu) ·
+[GHCR](https://github.com/javierbeaumont/izartu/pkgs/container/izartu)
 
 <picture>
   <source media="(prefers-color-scheme: light)" srcset="docs/app-desktop-light.webp">
@@ -30,25 +41,16 @@ making one public shares it on your instance's feed.
 
 ## Features
 
-* **Personal first, social second.** Every bookmark is private (only you) or public (anyone on your instance); the
-  public feed, the tag pages and the tag cloud emerge from personal use.
-* **Self-contained.** No framework to upgrade, no build step, nothing to `npm install`: a production install is these
-  files, PHP and MySQL.
-* **Yours.** Self-hosted and AGPL-licensed: your bookmarks live on your server, and so does the public layer, scoped to
-  your instance.
-* A public feed anyone can browse, last changed first and paginated; each bookmark shows who added it and when it was
-  added or last edited, with the exact dates on hover.
-* Filters by tags (`/tag/php,docs` lists the bookmarks carrying both) and by user (`/user/USERNAME`); the tag cloud
-  describes the list on screen, and its links narrow it.
-* A tag index (`/tags`), paginated and searchable, scoped to the list it was opened from; the search ignores accents and
-  case.
-* Bookmarks added, edited and deleted inline, in the list itself; your own page (`/user/me`) lists all of yours, public
-  and private.
-* Tags typed comma-separated and normalised: spaces trimmed and collapsed, lower-cased, duplicates dropped. Accents
-  count: `café` and `cafe` are two tags.
-* Dark and light themes, following the system, and a layout for narrow screens, where the tags come first.
+* A paginated public feed, last changed first, with each bookmark's user and date.
+* Filters by tags (`/tag/php,docs` lists the bookmarks carrying both) and by user (`/user/USERNAME`).
+* A tag cloud of the current list; on a tag page, its links add a tag to the filter.
+* A paginated tag index (`/tags`), whose search ignores accents and case.
+* Bookmarks added, edited and deleted in the list itself.
+* Your own page (`/user/me`), with all your bookmarks, public and private.
+* Comma-separated tags, lower-cased and without duplicates; `café` and `cafe` are two tags.
+* Dark and light themes, following the system, and a layout for narrow screens.
 * Runs at a domain root or in a sub-directory, detected from the request.
-* Hardened sessions (HttpOnly, SameSite, Secure on HTTPS), CSRF-protected forms and escaped output.
+* Hardened sessions, CSRF-protected forms and escaped output.
 
 ## Status
 
@@ -59,9 +61,7 @@ upgrade; a patch (`0.0.1`) only fixes, so the Docker install takes it with `dock
 ## Known limitations
 
 * Users are managed from the command line only ([Managing users](#managing-users)): there are scripts to add a user,
-  change their password and delete them, but none to list the users or change a role. A role changed in the database
-  takes effect at the user's next login: to apply it at once, delete their session files, `sess_<user id>-*` (in `/tmp`
-  in the Docker image).
+  change their password and delete them, but none to list the users or change a role.
 * No search over titles, links or descriptions: bookmarks are found by tag or by user.
 * No import or export of bookmarks, no bookmarklet or browser extension, and no API: bookmarks are added in the web
   form.
@@ -453,6 +453,22 @@ their own environment.
 Users are managed from the command line, with three scripts in [`private/cli/`](private/cli/). Login is by email; the
 username is the public display name shown next to the user's bookmarks and in the URL of their page, `/user/USERNAME`.
 
+With Docker:
+
+```sh
+docker compose exec app php /var/www/izartu/private/cli/adduser.php  # add a user
+docker compose exec app php /var/www/izartu/private/cli/passwd.php   # change a password
+docker compose exec app php /var/www/izartu/private/cli/deluser.php  # delete a user
+```
+
+[Without Docker](#running-the-scripts-without-docker):
+
+```sh
+php private/cli/adduser.php  # add a user
+php private/cli/passwd.php   # change a password
+php private/cli/deluser.php  # delete a user
+```
+
 ### Add a user
 
 [`adduser.php`](private/cli/adduser.php) asks for the email, the username, the password (twice, without showing it on a
@@ -464,52 +480,19 @@ The role sets whose bookmarks a user may edit and delete: `owner` and `admin` an
 one sees another user's private bookmarks. `owner` and `admin` differ only in that the only owner cannot be deleted. An
 empty role gives `user`, so type `owner` for the first user.
 
-With Docker:
-
-```sh
-docker compose exec app php /var/www/izartu/private/cli/adduser.php
-```
-
-Without Docker:
-
-```sh
-php private/cli/adduser.php
-```
+A role changed in the database takes effect at the user's next login: to apply it at once, delete their session files,
+`sess_<user id>-*` (in `/tmp` in the Docker image).
 
 ### Change a password
 
 [`passwd.php`](private/cli/passwd.php) asks for the email and the new password, twice, without showing it on a terminal,
 and ends every session the user has open, so a leaked password stops working at once.
 
-With Docker:
-
-```sh
-docker compose exec app php /var/www/izartu/private/cli/passwd.php
-```
-
-Without Docker:
-
-```sh
-php private/cli/passwd.php
-```
-
 ### Delete a user
 
 [`deluser.php`](private/cli/deluser.php) deletes a user with their bookmarks and the tags only that user's bookmarks
 have. It asks for the email, shows the username, the role and how many bookmarks go with them, and deletes only once the
 email is typed again. It ends the user's open sessions too.
-
-With Docker:
-
-```sh
-docker compose exec app php /var/www/izartu/private/cli/deluser.php
-```
-
-Without Docker:
-
-```sh
-php private/cli/deluser.php
-```
 
 ### Running the scripts without Docker
 
@@ -538,8 +521,7 @@ docker compose logs app
 
 ### Without Docker
 
-PHP's log is the file `error_log` names in `php.ini` or, when it names none, the web server's error log. Caddy 2.6,
-Debian's, keeps no log of what PHP-FPM sends it: with it, name a file in `error_log`.
+PHP's log is the file `error_log` names in `php.ini` or, when it names none, the web server's error log.
 
 ## Contributing
 
