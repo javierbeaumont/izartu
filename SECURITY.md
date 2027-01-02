@@ -20,7 +20,7 @@ Do **not** open a public GitHub issue for security-sensitive reports.
 ## Supported versions
 
 Only the latest release receives security fixes; its image is rebuilt in place, with the same code, when Alpine fixes
-one of the image's packages, a patch of the image's PHP comes out, or the image itself is fixed.
+one of the image's packages, the image's PHP gets a patch or a newer version, or the image itself is fixed.
 
 izartu is self-hosted, so keeping your PHP, MySQL and web server patched is part of running it safely. The supported
 versions of each are listed in the [README](README.md#requirements).

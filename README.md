@@ -67,14 +67,15 @@ upgrade; a patch (`0.0.1`) only fixes, so the Docker install takes it with `dock
 
 ## Requirements
 
-izartu supports every PHP version with [security support](https://www.php.net/supported-versions.php), 8.2 to 8.5 today,
-and MySQL 8.4 or later. CI runs the tests on each of those PHP versions against MySQL 8.4 and 9.7, the two LTS lines.
+izartu supports every PHP version with [security support](https://www.php.net/supported-versions.php) (8.3 to 8.6
+today), PHP 8.2 until v0.1, and MySQL 8.4 or later. CI runs the tests on each of those PHP versions against MySQL 8.4
+and 9.7, the two LTS lines.
 
 ### With Docker
 
 * Docker with the Compose plugin, on amd64 or arm64.
 
-The stack runs PHP 8.5 with nginx and MySQL 9.7; [Configuration](#configuration) says how to choose another MySQL.
+The stack runs PHP 8.6 with nginx and MySQL 9.7; [Configuration](#configuration) says how to choose another MySQL.
 
 ### Without Docker
 

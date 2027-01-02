@@ -1,0 +1,6 @@
+{
+    "require": {
+        "php": "~8.6.0",
+        "maglnet/composer-require-checker": "^4.25"
+    }
+}

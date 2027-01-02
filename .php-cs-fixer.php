@@ -27,4 +27,6 @@ return (new PhpCsFixer\Config())
         '@PER-CS' => true,
         'single_line_comment_style' => true,
     ])
-    ->setFinder($finder);
+    ->setFinder($finder)
+    // The fixer runs on the newest PHP, which it may not support yet.
+    ->setUnsupportedPhpVersionAllowed(true);

@@ -12,9 +12,3 @@ RUN apt-get update \
  && rm -rf /var/lib/apt/lists/*
 
 COPY --from=composer /usr/bin/composer /usr/bin/composer
-
-# composer-require-checker needs PHP 8.4: as a dev dependency of the app, `composer install` would fail on 8.2 and 8.3.
-COPY composer.json composer.lock /opt/composer-require-checker/
-# It runs without bcmath and intl, required by one of its libraries.
-RUN composer install -d /opt/composer-require-checker --ignore-platform-req=ext-bcmath --ignore-platform-req=ext-intl \
- && ln -s /opt/composer-require-checker/vendor/bin/composer-require-checker /usr/local/bin/composer-require-checker
