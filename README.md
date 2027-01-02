@@ -36,8 +36,8 @@ making one public shares it on your instance's feed.
   files, PHP and MySQL.
 * **Yours.** Self-hosted and AGPL-licensed: your bookmarks live on your server, and so does the public layer, scoped to
   your instance.
-* A public feed anyone can browse, newest first and paginated; each bookmark shows who added it and when, with the exact
-  date on hover.
+* A public feed anyone can browse, last changed first and paginated; each bookmark shows who added it and when it was
+  added or last edited, with the exact dates on hover.
 * Filters by tags (`/tag/php,docs` lists the bookmarks carrying both) and by user (`/user/USERNAME`); the tag cloud
   describes the list on screen, and its links narrow it.
 * A tag index (`/tags`), paginated and searchable, scoped to the list it was opened from; the search ignores accents and

@@ -255,6 +255,45 @@ final class BookmarkTagsTest extends TestCase
         $this->assertSame(['web'], $this->linkedTagNames($bookmark->id));
     }
 
+    /**
+     * Regression: an edit of the tags alone left the bookmark in its place, with no "edited" mark.
+     */
+    public function testAChangeOfTagsAloneMovesModified(): void
+    {
+        $bookmark = $this->savedBookmark();
+        $bookmark->saveWithTags('php, sql');
+        $other = $this->savedBookmark();
+        $this->pdo->exec("UPDATE `bookmark` SET `created` = '2026-01-01 10:00:00', `modified` = '2026-01-01 10:00:00'");
+        $old = Bookmark::find($bookmark->id)?->modified;
+
+        $bookmark->saveWithTags('SQL, php');
+        $this->assertSame($old, Bookmark::find($bookmark->id)?->modified, 'the same tags');
+
+        $bookmark->saveWithTags('php, web');
+        $this->assertGreaterThan($old, Bookmark::find($bookmark->id)?->modified);
+        $this->assertSame($old, Bookmark::find($other->id)?->modified, 'another bookmark');
+    }
+
+    /**
+     * Regression: an add also ran the `DELETE` of old links, whose gap lock deadlocked concurrent adds. Setting
+     * `modified` a second after `created` would show the new bookmark as edited.
+     */
+    public function testAnAddNeitherDeletesLinksNorUpdatesTheBookmark(): void
+    {
+        $bookmark = new Bookmark();
+        $bookmark->title = 'New';
+        $bookmark->hlink = 'https://n.test';
+        $bookmark->user = 1;
+        Debug::reset();
+
+        $bookmark->saveWithTags('php');
+
+        $this->assertSame(['php'], $this->linkedTagNames($bookmark->id));
+        foreach (array_column(Debug::queries(), 'sql') as $sql) {
+            $this->assertDoesNotMatchRegularExpression('/\A(DELETE|UPDATE)/', $sql);
+        }
+    }
+
     public function testTagsForBatchesAPageInOneMap(): void
     {
         $first = $this->savedBookmark();

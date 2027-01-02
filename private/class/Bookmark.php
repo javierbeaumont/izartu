@@ -150,7 +150,7 @@ class Bookmark extends Crud
     }
 
     /**
-     * Save this bookmark and replace its tags, in one transaction.
+     * Save this bookmark and replace its tags, in one transaction. A change of its tags alone moves `modified` too.
      *
      * A failure leaves the bookmark and its tags as they were. A deadlock rolls the save back and it runs again, three
      * attempts at most.
@@ -168,7 +168,20 @@ class Bookmark extends Crud
 
             try {
                 $this->save();
-                $this->saveTags($tags);
+
+                $before = null;
+                if ($id !== null) {
+                    // After save(), which locks the row: a concurrent save's tags are then seen.
+                    $before = $this->tagIds();
+                    $this->deleteTags();
+                }
+
+                $this->linkTags($tags);
+
+                if ($before !== null && $this->tagIds() !== $before) {
+                    $this->touch();
+                }
+
                 self::db()->commit();
 
                 return;
@@ -187,7 +200,7 @@ class Bookmark extends Crud
     }
 
     /**
-     * Replace this bookmark's tags, inside `saveWithTags()`'s transaction.
+     * Link this bookmark, which has no tags, to the given ones, inside `saveWithTags()`'s transaction.
      *
      * The names missing from `tag` are created, and every name is linked in `bookmark_tag` by name, so a name that
      * exists spends no id and two spellings of one tag (the `as_ci` collation: `é` as one character or as `e` and an
@@ -197,10 +210,8 @@ class Bookmark extends Crud
      * @return void
      * @throws PDOException When a new tag has no id left, or the database fails.
      */
-    private function saveTags(string $tags): void
+    private function linkTags(string $tags): void
     {
-        $this->deleteTags();
-
         $names = self::parseTags($tags);
         if (!$names) {
             return;
@@ -273,6 +284,51 @@ class Bookmark extends Crud
     }
 
     /**
+     * The ids of this bookmark's tags, in order.
+     *
+     * @return list<int>
+     */
+    private function tagIds(): array
+    {
+        /** @var list<array{tag: int}> $rows */
+        $rows = $this->read(
+            <<<'SQL'
+            SELECT
+                `tag`
+            FROM `bookmark_tag`
+            WHERE
+                `bookmark` = :id
+            ORDER BY
+                `tag`
+            SQL,
+            [[':id', $this->id, PDO::PARAM_INT, 255]],
+        );
+
+        return array_column($rows, 'tag');
+    }
+
+    /**
+     * Set this bookmark's `modified` to now.
+     *
+     * @return void
+     */
+    private function touch(): void
+    {
+        $query = self::db()->prepare(
+            <<<'SQL'
+            UPDATE `bookmark`
+            SET
+                `modified` = CURRENT_TIMESTAMP
+            WHERE
+                `id` = :id
+            SQL,
+        );
+
+        $query->bindValue(':id', $this->id, PDO::PARAM_INT);
+        $query->execute();
+    }
+
+    /**
      * The tag names of several bookmarks in a single query (one page's worth).
      *
      * @param list<int> $ids Bookmark ids.
@@ -339,7 +395,7 @@ class Bookmark extends Crud
     }
 
     /**
-     * Read one page of bookmarks ordered by modification date.
+     * Read one page of bookmarks, the last changed first and, within the same second, the last added.
      *
      * @param int|null $viewer The viewer's user id (`Auth::id()`), or null for
      *   anonymous. A viewer sees public bookmarks plus their own private ones.
@@ -347,22 +403,20 @@ class Bookmark extends Crud
      *   bookmarks.
      * @param list<string> $tags Only bookmarks carrying ALL these tag names; empty for all.
      * @param string|null $username Only bookmarks added by this user, or null for all.
-     * @param bool $order true for ascending order, false (default) for descending.
-     * @return array{bookmarks: list<self>, page: int, pages: int} The page's bookmarks (newest first by default), its
-     *   number and the total number of pages (at least 1).
+     * @return array{bookmarks: list<self>, page: int, pages: int} The page's bookmarks, its number and the total number
+     *   of pages (at least 1).
      */
     final public function orderByDate(
         ?int $viewer = null,
         int $page = 1,
         array $tags = [],
         ?string $username = null,
-        bool $order = false,
     ): array {
         $pages = max(1, (int) ceil($this->count($viewer, $tags, $username) / PAGE_SIZE));
         $page = min($page, $pages);
 
         [$cond, $param] = $this->filter($viewer, $tags, $username);
-        $cond .= ' ORDER BY `bookmark`.`modified` ' . ($order ? 'ASC' : 'DESC');
+        $cond .= ' ORDER BY `bookmark`.`modified` DESC, `bookmark`.`id` DESC';
         $cond .= ' LIMIT ' . PAGE_SIZE . ' OFFSET ' . (($page - 1) * PAGE_SIZE);
 
         return [

@@ -232,6 +232,32 @@ final class ReadPathTest extends TestCase
         $this->assertEquals($second, $this->probe()->order(null, PHP_INT_MAX), 'past the last page, the last one');
     }
 
+    /**
+     * Regression: with many bookmarks saved in one second, some were on two pages and others on none.
+     */
+    public function testBookmarksOfOneSecondAreEachOnOnePage(): void
+    {
+        $insert = $this->pdo->prepare(
+            <<<'SQL'
+            INSERT INTO `bookmark`
+                (`title`, `hlink`, `text`, `user`, `visibility`, `created`, `modified`)
+            VALUES
+                ('Tie', 'https://n.test', 'n', 1, 'public', '2026-01-01 10:00:00', '2026-01-01 10:00:00')
+            SQL,
+        );
+        $total = PAGE_SIZE * 3 + 1;
+        for ($i = 1; $i <= $total; $i++) {
+            $insert->execute();
+        }
+
+        $ids = [];
+        foreach (range(1, 4) as $page) {
+            $ids = [...$ids, ...array_column($this->probe()->order(null, $page)['bookmarks'], 'id')];
+        }
+
+        $this->assertSame(range($total, 1), $ids);
+    }
+
     public function testFilteringBySeveralTagsIntersects(): void
     {
         $this->seedMultiTag();
