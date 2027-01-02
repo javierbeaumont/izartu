@@ -61,10 +61,10 @@ repos:
     rev: v1.7.12
     hooks:
       - id: actionlint
-  - repo: https://github.com/hadolint/hadolint
+  - repo: https://github.com/AleksaC/hadolint-py
     rev: v2.17.0
     hooks:
-      - id: hadolint-docker
+      - id: hadolint
   - repo: https://github.com/gitleaks/gitleaks
     rev: v8.30.1
     hooks:
