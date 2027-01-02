@@ -5,3 +5,10 @@
   RewriteCond %{REQUEST_FILENAME} !-d
   RewriteRule ^ index.php [L]
 </IfModule>
+
+# index.php sends its own nosniff, and Apache with PHP-FPM would send both.
+<IfModule mod_headers.c>
+  <FilesMatch "^(?!index\.php$)">
+    Header set X-Content-Type-Options nosniff
+  </FilesMatch>
+</IfModule>

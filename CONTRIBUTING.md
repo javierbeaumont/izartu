@@ -69,11 +69,12 @@ The hooks ([`.pre-commit-config.yaml`](.pre-commit-config.yaml)) check:
   volume older than one of them needs `docker compose down -v` once, which also deletes the development database.
   `make test-integration` migrates `izartu_test` first.
 * **E2E** ([`tests/E2E/`](tests/E2E/)): [`smoke.sh`](tests/E2E/smoke.sh), a shell script with curl, drives the running
-  app over HTTP, for what only real HTTP shows: the home page up, a login keeping its session across requests, and a tag
-  URL with an encoded slash reaching the app. It runs the published image, built from the tracked files as they are (or
-  the one `IMAGE` names, local or in a registry), on a stack of its own (separate Compose project, database and
-  credentials, no published port), removed whatever the outcome; it takes only the PHP and MySQL versions from `.env`,
-  through `make`, so the app runs on its default settings, and needs no `make deps`.
+  app over HTTP, for what only real HTTP shows: the home page up, a login keeping its session across requests, a tag URL
+  with an encoded slash reaching the app, and the web server serving the style sheet with `nosniff` but neither
+  `private/config.php` nor `VERSION`. It runs the published image, built from the tracked files as they are (or the one
+  `IMAGE` names, local or in a registry), on a stack of its own (separate Compose project, database and credentials, no
+  published port), removed whatever the outcome; it takes only the PHP and MySQL versions from `.env`, through `make`,
+  so the app runs on its default settings, and needs no `make deps`.
 
 ```sh
 make test              # all three

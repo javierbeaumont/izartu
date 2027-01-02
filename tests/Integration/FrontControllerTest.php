@@ -19,6 +19,7 @@
 //  You should have received a copy of the GNU Affero General Public License
 //  along with izartu. If not, see <https://www.gnu.org/licenses/>.
 
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 
 final class FrontControllerTest extends TestCase
@@ -106,6 +107,23 @@ final class FrontControllerTest extends TestCase
 
         $this->assertStringContainsString('DatabaseUnavailable', $body);
         $this->assertStringContainsString(htmlspecialchars("View::render('home', "), $body);
+    }
+
+    #[TestWith([['DEBUG' => ''], '200'], 'a page')]
+    #[TestWith([['DEBUG' => '', 'DB_PORT' => '1'], '503'], 'an error page')]
+    #[TestWith([['DEBUG' => '', 'TIMEZONE' => 'Europe/Nowhere'], '500'], 'a failing bootstrap')]
+    public function testEveryAnswerCarriesTheSecurityHeaders(array $env, string $status): void
+    {
+        [$headers] = $this->request($env);
+
+        $this->assertStringContainsString(" {$status} ", $headers[0]);
+        $this->assertContains(
+            "Content-Security-Policy: default-src 'none'; style-src 'self'; font-src 'self'; img-src 'self'; "
+                . "form-action 'self'; base-uri 'self'; frame-ancestors 'none'",
+            $headers,
+        );
+        $this->assertContains('X-Content-Type-Options: nosniff', $headers);
+        $this->assertContains('Referrer-Policy: same-origin', $headers);
     }
 
     /**

@@ -67,6 +67,7 @@ upgrade; a patch (`0.0.1`) only fixes, so the Docker install takes it with `dock
   form.
 * Requests to `/login` are not rate limited: limit them in front of the app, in the web server or a reverse proxy. Each
   GET without an open session also leaves a session file on the disk.
+* No page can show izartu in a frame: its `Content-Security-Policy` forbids it (`frame-ancestors 'none'`).
 
 ## Requirements
 
@@ -85,8 +86,9 @@ The stack runs PHP 8.6 with nginx and MySQL 9.7; [Configuration](#configuration)
 * PHP, with the `mbstring`, `openssl` and `pdo_mysql` extensions; `openssl` even for an unencrypted connection, since
   MySQL's default login method, `caching_sha2_password`, relies on it.
 * MySQL.
-* A web server that routes every request to [`public/index.php`](public/index.php): Apache with `mod_rewrite`, through
-  the shipped [`.htaccess`](public/.htaccess), or nginx or Caddy with PHP-FPM ([Web servers](#web-servers)).
+* A web server that routes every request to [`public/index.php`](public/index.php): Apache with `mod_rewrite` and
+  `mod_headers`, through the shipped [`.htaccess`](public/.htaccess), or nginx or Caddy with PHP-FPM
+  ([Web servers](#web-servers)).
 
 ## Installation
 
@@ -202,8 +204,8 @@ SetEnv DB_USER user_name
 SetEnv DB_PASS user_password
 ```
 
-A symlink to `public/` in the site's document root works too, with `Options FollowSymLinks` on that root and the same
-`<Directory>` block.
+A symlink to `public/` in the site's document root works too, with `Options FollowSymLinks` on that root and the
+`<Directory>` block naming the symlink's path.
 
 ### nginx
 
@@ -217,6 +219,7 @@ server {
 
     location / {
         try_files $uri /index.php$is_args$args;
+        add_header X-Content-Type-Options nosniff;
     }
 
     location = /index.php {
@@ -233,8 +236,9 @@ server {
 In a sub-directory, in the site's `server` block, with `bookmarks` in its root a symlink to `public/`:
 
 ```nginx
-location /bookmarks/ {
+location ^~ /bookmarks/ {
     try_files $uri /bookmarks/index.php$is_args$args;
+    add_header X-Content-Type-Options nosniff;
 }
 
 location = /bookmarks/index.php {
@@ -245,6 +249,8 @@ location = /bookmarks/index.php {
 }
 ```
 
+A `location` with its own `add_header` inherits none: repeat in it those of the `server` or `http` block.
+
 ### Caddy
 
 With PHP-FPM:
@@ -253,6 +259,7 @@ With PHP-FPM:
 ```caddyfile
 bookmarks.example.org {
 	root * /var/www/izartu/public
+	header ?X-Content-Type-Options nosniff
 	php_fastcgi unix//run/php/php8.4-fpm.sock {
 		env DB_USER user_name
 		env DB_PASS user_password
@@ -269,6 +276,7 @@ In a sub-directory, in the site's block, with `bookmarks` in its root a symlink 
 
 <!-- editorconfig-checker-disable -->
 ```caddyfile
+header /bookmarks/* ?X-Content-Type-Options nosniff
 php_fastcgi /bookmarks/* unix//run/php/php8.4-fpm.sock {
 	try_files {path} /bookmarks/index.php
 	env DB_USER user_name

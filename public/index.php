@@ -32,6 +32,13 @@ ini_set('log_errors', '1');
 // The arguments in a failure's trace may be what a user typed.
 ini_set('zend.exception_ignore_args', '1');
 
+header("Content-Security-Policy: default-src 'none'; style-src 'self'; font-src 'self'; img-src 'self'; "
+    . "form-action 'self'; base-uri 'self'; frame-ancestors 'none'");
+header('X-Content-Type-Options: nosniff');
+
+// Bookmarked sites are not told where the visit comes from.
+header('Referrer-Policy: same-origin');
+
 require_once dirname(__DIR__) . '/private/bootstrap.php';
 
 if (DEBUG) {
