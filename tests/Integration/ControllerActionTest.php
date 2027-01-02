@@ -171,6 +171,48 @@ final class ControllerActionTest extends TestCase
         $this->assertSame(['old'], $this->tagsOf(1));
     }
 
+    /**
+     * Regression: the list came back without the form, the error or what was typed.
+     */
+    public function testAFailedEditOfARowThatLeftThePageKeepsItsForm(): void
+    {
+        $insert = $this->pdo->prepare(
+            <<<'SQL'
+            INSERT INTO `bookmark`
+                (`title`, `hlink`, `text`, `user`, `visibility`)
+            VALUES
+                ('Newer', 'https://newer.test', '', 1, 'public')
+            SQL,
+        );
+        for ($i = 0; $i < PAGE_SIZE; $i++) {
+            $insert->execute();
+        }
+
+        $this->logIn();
+        $_POST = ['csrf' => 'token', 'title' => 'Typed', 'link' => 'wrong', 'tags' => 'sql'];
+
+        foreach (['', 'tag/gone'] as $list) {
+            $_POST['return'] = $list;
+
+            $html = View::render(...Controller::edit('1'));
+
+            $this->assertSame(1, substr_count($html, 'action="edit/1"'), $list);
+            $this->assertStringContainsString('value="Typed"', $html, $list);
+            $this->assertStringContainsString('<p class="error">', $html, $list);
+            $this->assertStringNotContainsString('<p class="empty">', $html, $list);
+        }
+    }
+
+    public function testAFailedEditShowsItsFormOnlyInItsRow(): void
+    {
+        $this->logIn();
+        $_POST = ['csrf' => 'token', 'title' => 'Typed', 'link' => 'wrong', 'tags' => 'sql', 'return' => ''];
+
+        $html = View::render(...Controller::edit('1'));
+
+        $this->assertSame(1, substr_count($html, 'action="edit/1"'));
+    }
+
     public function testDeletingRemovesTheBookmarkAndItsTagLinks(): void
     {
         $this->logIn();

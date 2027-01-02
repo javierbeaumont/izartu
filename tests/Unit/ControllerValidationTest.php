@@ -213,6 +213,17 @@ final class ControllerValidationTest extends TestCase
         );
     }
 
+    /**
+     * Regression: the links of a tag such as `..` opened another page.
+     */
+    public function testATagNoLinkCanOpenIsRejected(): void
+    {
+        $this->assertSame('The tag "." is not allowed.', Controller::tagError('ok, .'));
+        $this->assertSame('The tag ".." is not allowed.', Controller::tagError('..'));
+        $this->assertSame('The tag "../.env" is not allowed.', Controller::tagError('../.env'));
+        $this->assertNull(Controller::tagError('..., .net, a/.b'));
+    }
+
     private function bookmark(): Bookmark
     {
         $bookmark = new Bookmark();

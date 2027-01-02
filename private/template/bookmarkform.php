@@ -18,9 +18,8 @@
 //  You should have received a copy of the GNU Affero General Public License
 //  along with izartu. If not, see <https://www.gnu.org/licenses/>.
 
-// Inline bookmark form, rendered in place of a list row (edit) or on top of
-// the list (add). Expects: $formAction, $formBookmark, $formTags, $formErrors,
-// plus the list context ($route, $page) for the return field and Cancel link.
+// Inline bookmark form, rendered in place of a list row or on top of the list. Expects: $formAction, $formBookmark,
+// $formTags, $formErrors, plus the list context ($route, $page) for the return field and Cancel link.
 $listUrl = $route . ($page > 1 ? '?page=' . $page : '');
 ?>
           <form method="post" action="<?php echo htmlspecialchars($formAction); ?>" class="bookmark bookmarkform">

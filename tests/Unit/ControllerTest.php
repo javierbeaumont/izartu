@@ -85,6 +85,19 @@ final class ControllerTest extends TestCase
         $this->assertSame('tags', $vars['route']);
     }
 
+    /**
+     * Regression: the pager dropped a search, tag or user of `0`, so its second page listed every tag.
+     */
+    public function testTheTagIndexKeepsAScopeOfZero(): void
+    {
+        $_GET = ['q' => '0', 'tag' => '0', 'user' => '0'];
+
+        [, $vars] = Controller::tags();
+
+        $this->assertSame('tags?q=0&tag=0&user=0', $vars['route']);
+        $this->assertSame('0', $vars['userName']);
+    }
+
     public function testATagListThatNormalisesToNothingIsNotFound(): void
     {
         [$template] = Controller::tag(', ,');
@@ -116,6 +129,9 @@ final class ControllerTest extends TestCase
             ['/tag/', 'notfound'],
             ['/user/', 'notfound'],
             ['/nope', 'notfound'],
+            ['/nope:80', 'notfound'],
+            ['//?page=2', 'home'],
+            ['http://host.test?page=2', 'home'],
         ];
     }
 
@@ -130,6 +146,14 @@ final class ControllerTest extends TestCase
         $this->assertSame(['docs', 'php'], Controller::dispatch('/tag/docs,php', '')[1]['tagNames']);
         $this->assertSame(['ci/cd'], Controller::dispatch('/tag/ci%2Fcd', '')[1]['tagNames'], 'an encoded slash');
         $this->assertSame('javi', Controller::dispatch('/user/javi', '')[1]['userName']);
+    }
+
+    /**
+     * Regression: a path ending in a colon and digits showed the home feed.
+     */
+    public function testATagEndingLikeAPortReachesItsList(): void
+    {
+        $this->assertSame(['php:8'], Controller::dispatch('/tag/php:8', '')[1]['tagNames']);
     }
 
     public function testASubDirectoryInstallRoutesBelowItsBase(): void

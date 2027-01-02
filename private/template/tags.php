@@ -44,7 +44,7 @@
           <button class="button" type="submit">Search</button>
         </form>
 <?php
-['tags' => $results, 'pages' => $pages] = (new ShowTag())
+['tags' => $results, 'page' => $page, 'pages' => $pages] = (new ShowTag())
     ->tagSearch(Auth::id(), $term, $page, $tagNames, $userName);
 ?>
 <?php if ($results): ?>

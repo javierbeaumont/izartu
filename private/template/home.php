@@ -22,8 +22,13 @@ $show = new ShowTag();
 $tag = $show->tagCloud(Auth::id(), $tagNames, $userName);
 
 $model = new Bookmark();
-['bookmarks' => $bookmarks, 'pages' => $pages] = $model->orderByDate(Auth::id(), $page, $tagNames, $userName);
-$tagsByBookmark = $model->tagsFor(array_column($bookmarks, 'id'));
+['bookmarks' => $bookmarks, 'page' => $page, 'pages' => $pages]
+    = $model->orderByDate(Auth::id(), $page, $tagNames, $userName);
+$ids = array_column($bookmarks, 'id');
+$tagsByBookmark = $model->tagsFor($ids);
+
+// A failed edit whose row has left the page keeps its form, on top of the list.
+$formOnTop = $adding || (isset($formBookmark) && !in_array($formBookmark->id, $ids, true));
 ?>
       <div class="feed-layout">
         <section class="feed">
@@ -54,9 +59,9 @@ $tagsByBookmark = $model->tagsFor(array_column($bookmarks, 'id'));
 <?php else: ?>
           <h2 class="section-title">Latest bookmarks</h2>
 <?php endif; ?>
-<?php if ($adding): ?>
+<?php if ($formOnTop): ?>
 <?php
-    $formAction = 'add';
+    $formAction = $adding ? 'add' : 'edit/' . $editId;
     if (!isset($formBookmark)) {
         $formBookmark = new Bookmark();
         $formTags = '';
@@ -68,7 +73,7 @@ $tagsByBookmark = $model->tagsFor(array_column($bookmarks, 'id'));
 <?php foreach ($bookmarks as $bookmark): ?>
 <?php include PRIVATE_DIR . 'template/contentlist.php'; ?>
 <?php endforeach; ?>
-<?php if (!$adding && !$bookmarks): ?>
+<?php if (!$formOnTop && !$bookmarks): ?>
 <?php $user = Auth::user(); ?>
           <p class="empty">No bookmarks here yet.<?php if ($user !== null): ?>
             <a href="user/<?php echo htmlspecialchars(rawurlencode($user['username'])); ?>?add">Add the first

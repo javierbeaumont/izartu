@@ -201,6 +201,18 @@ final class TemplateTest extends TestCase
         }
     }
 
+    /**
+     * Regression: a page past the last one came out empty, and a number too big answered 500.
+     */
+    public function testAPagePastTheLastOneShowsTheLastOne(): void
+    {
+        $_SESSION['user'] = ['id' => 1, 'username' => 'owner', 'role' => 'user'];
+        $_GET = ['page' => '99999999999999999999'];
+
+        $this->assertStringContainsString('href="?edit=1"', self::page('/'));
+        $this->assertStringContainsString('href="tag/c%2B%2B"', self::page('/tags'));
+    }
+
     private static function page(string $uri): string
     {
         return View::render(...Controller::dispatch($uri, ''));

@@ -124,6 +124,15 @@ final class TagSearchTest extends TestCase
         $second = array_column($this->probe()->search(null, '', 2), 'name');
         $this->assertCount(5, $second);
         $this->assertSame(sprintf('tag%03d', TAGS_PAGE_SIZE + 1), $second[0]);
+
+        $past = (new ShowTag())->tagSearch(null, '', PHP_INT_MAX);
+        $this->assertSame($second, array_column($past['tags'], 'name'), 'past the last page, the last one');
+        $this->assertSame(2, $past['page']);
+
+        $html = View::render('tags', [
+            'term' => '', 'tagNames' => [], 'userName' => null, 'page' => 99, 'route' => 'tags',
+        ]);
+        $this->assertStringContainsString('<strong>2</strong>', $html, 'the pager is on the page shown');
     }
 
     public function testSearchScopedToTagsOnlySeesCooccurringTags(): void

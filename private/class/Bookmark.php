@@ -343,12 +343,13 @@ class Bookmark extends Crud
      *
      * @param int|null $viewer The viewer's user id (`Auth::id()`), or null for
      *   anonymous. A viewer sees public bookmarks plus their own private ones.
-     * @param int $page 1-based page number; each page holds `PAGE_SIZE` bookmarks.
+     * @param int $page 1-based page number; past the last page, the last one is read. Each page holds `PAGE_SIZE`
+     *   bookmarks.
      * @param list<string> $tags Only bookmarks carrying ALL these tag names; empty for all.
      * @param string|null $username Only bookmarks added by this user, or null for all.
      * @param bool $order true for ascending order, false (default) for descending.
-     * @return array{bookmarks: list<self>, pages: int} The page's bookmarks
-     *   (newest first by default) and the total number of pages (at least 1).
+     * @return array{bookmarks: list<self>, page: int, pages: int} The page's bookmarks (newest first by default), its
+     *   number and the total number of pages (at least 1).
      */
     final public function orderByDate(
         ?int $viewer = null,
@@ -357,13 +358,17 @@ class Bookmark extends Crud
         ?string $username = null,
         bool $order = false,
     ): array {
+        $pages = max(1, (int) ceil($this->count($viewer, $tags, $username) / PAGE_SIZE));
+        $page = min($page, $pages);
+
         [$cond, $param] = $this->filter($viewer, $tags, $username);
         $cond .= ' ORDER BY `bookmark`.`modified` ' . ($order ? 'ASC' : 'DESC');
         $cond .= ' LIMIT ' . PAGE_SIZE . ' OFFSET ' . (($page - 1) * PAGE_SIZE);
 
         return [
             'bookmarks' => array_map(self::hydrate(...), $this->select($cond, $param)),
-            'pages' => max(1, (int) ceil($this->count($viewer, $tags, $username) / PAGE_SIZE)),
+            'page' => $page,
+            'pages' => $pages,
         ];
     }
 

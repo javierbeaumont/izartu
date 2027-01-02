@@ -59,7 +59,9 @@ class Controller
     public static function dispatch(string $uri, string $base = BASE): array
     {
         $path = parse_url($uri, PHP_URL_PATH);
-        $path = is_string($path) ? $path : '/';
+        // parse_url() fails on a path such as `/tag/php:8`, whose end it reads as a port.
+        $path = $path === false ? explode('?', $uri, 2)[0] : $path ?? '/';
+
         if ($base !== '' && ($path === $base || str_starts_with($path, $base . '/'))) {
             $path = substr($path, strlen($base));
         }
@@ -182,18 +184,18 @@ class Controller
     {
         $term = trim(Input::query('q'));
         $tagNames = self::tagNames(Input::query('tag'));
-        $userName = trim(Input::query('user')) ?: null;
+        $userName = trim(Input::query('user'));
 
         $query = http_build_query(array_filter([
             'q' => $term,
             'tag' => implode(',', $tagNames),
             'user' => $userName,
-        ]));
+        ], static fn(string $value): bool => $value !== ''));
 
         return ['tags', [
             'term' => $term,
             'tagNames' => $tagNames,
-            'userName' => $userName,
+            'userName' => $userName === '' ? null : $userName,
             'page' => self::page(),
             'route' => 'tags' . ($query !== '' ? '?' . $query : ''),
         ]];
@@ -518,6 +520,11 @@ class Controller
 
             if ($error !== null) {
                 return $error;
+            }
+
+            // Browsers resolve `tag/.` and `tag/..` to another page, and nginx refuses `tag/..%2F..`.
+            if ($name === '.' || in_array('..', explode('/', $name), true)) {
+                return "The tag \"{$name}\" is not allowed.";
             }
         }
 

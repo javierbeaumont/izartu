@@ -52,11 +52,11 @@ final class ShowTag extends Crud
      * @param int|null $viewer The viewer's user id (`Auth::id()`), or null for
      *   anonymous.
      * @param string $term The search term (matched as a substring).
-     * @param int $page 1-based page number.
+     * @param int $page 1-based page number; past the last page, the last one is read.
      * @param list<string> $tags The tag names the list is filtered by; empty for none.
      * @param string|null $username The username the list is filtered by, or null.
-     * @return array{tags: list<array{name: string, count: int, url: string}>, pages: int}
-     *   The matching tags and the number of pages (at least 1).
+     * @return array{tags: list<array{name: string, count: int, url: string}>, page: int, pages: int} The page's tags,
+     *   its number and the total number of pages (at least 1).
      */
     final public function tagSearch(
         ?int $viewer,
@@ -65,9 +65,13 @@ final class ShowTag extends Crud
         array $tags = [],
         ?string $username = null,
     ): array {
+        $pages = max(1, (int) ceil($this->countTags($viewer, $term, $tags, $username) / TAGS_PAGE_SIZE));
+        $page = min($page, $pages);
+
         return [
             'tags' => self::rows($this->searchTags($viewer, $term, $page, $tags, $username), $tags),
-            'pages' => max(1, (int) ceil($this->countTags($viewer, $term, $tags, $username) / TAGS_PAGE_SIZE)),
+            'page' => $page,
+            'pages' => $pages,
         ];
     }
 

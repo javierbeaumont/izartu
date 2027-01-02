@@ -229,6 +229,7 @@ final class ReadPathTest extends TestCase
         $second = $this->probe()->order(null, 2);
         $this->assertSame(['B2', 'B1'], array_column($second['bookmarks'], 'title'));
         $this->assertSame(2, $second['pages']);
+        $this->assertEquals($second, $this->probe()->order(null, PHP_INT_MAX), 'past the last page, the last one');
     }
 
     public function testFilteringBySeveralTagsIntersects(): void
