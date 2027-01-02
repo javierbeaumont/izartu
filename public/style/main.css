@@ -491,6 +491,7 @@ textarea:focus-visible {
   margin: var(--space-2) 0 var(--space-3);
   color: var(--desc);
   font-size: var(--text-md);
+  white-space: pre-line;
 }
 
 .bm-foot {

@@ -30,16 +30,16 @@ $listUrl = $route . ($page > 1 ? '?page=' . $page : '');
             <p class="error"><?php echo htmlspecialchars($error); ?></p>
 <?php endforeach; ?>
             <div class="bm-head">
-              <input class="f-title" type="text" name="title" placeholder="Title" maxlength="255"
-                aria-label="Title" value="<?php echo htmlspecialchars($formBookmark->title); ?>" required>
+              <input class="f-title" type="text" name="title" placeholder="Title" aria-label="Title"
+                value="<?php echo htmlspecialchars($formBookmark->title); ?>" required>
             </div>
-            <input class="f-url" type="url" name="link" placeholder="https://" maxlength="2048"
-              aria-label="URL" value="<?php echo htmlspecialchars($formBookmark->hlink); ?>" required>
-            <textarea class="f-desc" name="description" rows="2" maxlength="1024" aria-label="Description"
+            <input class="f-url" type="url" name="link" placeholder="https://" aria-label="URL"
+              value="<?php echo htmlspecialchars($formBookmark->hlink); ?>" required>
+            <textarea class="f-desc" name="description" rows="2" aria-label="Description"
               placeholder="Description (optional)"><?php echo htmlspecialchars($formBookmark->text); ?></textarea>
             <div class="form-foot">
-              <input class="f-tags" type="text" name="tags" placeholder="tags, comma, separated" maxlength="255"
-                aria-label="Tags" value="<?php echo htmlspecialchars($formTags); ?>">
+              <input class="f-tags" type="text" name="tags" placeholder="tags, comma, separated" aria-label="Tags"
+                value="<?php echo htmlspecialchars($formTags); ?>">
               <span class="form-actions">
                 <label class="form-visibility" title="Visible to anyone on this instance">
                   <input type="checkbox" name="visibility" value="public"<?php
@@ -47,7 +47,7 @@ $listUrl = $route . ($page > 1 ? '?page=' . $page : '');
                 <button class="btn-save" type="submit" name="save">Save</button>
                 <a class="btn-link" href="<?php echo htmlspecialchars($listUrl === '' ? '.' : $listUrl); ?>">Cancel</a>
 <?php if ($formBookmark->id): ?>
-                <button class="btn-link btn-danger" type="submit"
+                <button class="btn-link btn-danger" type="submit" formnovalidate
                   formaction="delete/<?php echo htmlspecialchars($formBookmark->id); ?>">Delete</button>
 <?php endif; ?>
               </span>

@@ -451,49 +451,74 @@ class Controller
     }
 
     /**
-     * Validate a bookmark's user-supplied fields.
+     * Validate a bookmark's title, URL and description.
      *
-     * @param Bookmark $bookmark The bookmark to check (already filled).
+     * @param Bookmark $bookmark The bookmark to check.
      * @return array<string, string> Error message per invalid field; empty if valid.
      */
     public static function validate(Bookmark $bookmark): array
     {
-        $errors = [];
+        $title = preg_match('/\A[\p{Cc}\p{Cf}\p{Z}]*\z/u', $bookmark->title) === 1
+            ? 'A title is required.'
+            : self::textError('title', $bookmark->title, 255);
 
-        if ($bookmark->title === '') {
-            $errors['title'] = 'A title is required.';
-        } elseif (mb_strlen($bookmark->title) > 255) {
-            $errors['title'] = 'The title is too long (max 255 characters).';
-        }
+        $link = match (true) {
+            $bookmark->hlink === '' => 'A URL is required.',
+            !self::isValidLink($bookmark->hlink)
+                => 'Enter a valid http(s):// URL without spaces or invisible characters.',
+            default => self::textError('URL', $bookmark->hlink, 2048),
+        };
 
-        if ($bookmark->hlink === '') {
-            $errors['link'] = 'A URL is required.';
-        } elseif (!self::isValidLink($bookmark->hlink)) {
-            $errors['link'] = 'Enter a valid http:// or https:// URL.';
-        } elseif (mb_strlen($bookmark->hlink) > 2048) {
-            $errors['link'] = 'The URL is too long (max 2048 characters).';
-        }
-
-        if (mb_strlen($bookmark->text) > 1024) {
-            $errors['description'] = 'The description is too long (max 1024 characters).';
-        }
-
-        return $errors;
+        return array_filter([
+            'title' => $title,
+            'link' => $link,
+            'description' => self::textError('description', $bookmark->text, 1024),
+        ]);
     }
 
     /**
-     * Validate a bookmark's normalised tag names.
+     * Validate a text's encoding and length.
      *
-     * @param list<string> $names Parsed tag names (see `Bookmark::parseTags()`).
+     * @param string $name What the error calls the text.
+     * @param string $text The text to check.
+     * @param int $max The maximum length, in characters.
+     * @return string|null An error message, or null when the text is fine.
+     */
+    private static function textError(string $name, string $text, int $max): ?string
+    {
+        if (!mb_check_encoding($text, 'UTF-8')) {
+            return "The {$name} has invalid characters.";
+        }
+
+        $excess = mb_strlen($text) - $max;
+
+        return $excess > 0 ? "The {$name} is too long by {$excess} (max {$max} characters)." : null;
+    }
+
+    /**
+     * Validate a bookmark's tags.
+     *
+     * @param string $tags Comma-separated tag names, as typed by the user.
      * @return string|null An error message, or null when the tags are fine.
      */
-    public static function tagError(array $names): ?string
+    public static function tagError(string $tags): ?string
     {
-        if (count($names) > 25) {
-            return 'Too many tags (max 25).';
+        if (!mb_check_encoding($tags, 'UTF-8')) {
+            return 'The tags have invalid characters.';
         }
-        if (array_filter($names, static fn(string $name): bool => mb_strlen($name) > 255)) {
-            return 'A tag is too long (max 255 characters).';
+
+        $names = Bookmark::parseTags($tags);
+
+        if (count($names) > 25) {
+            return sprintf('Too many tags: remove %d (max 25).', count($names) - 25);
+        }
+
+        foreach ($names as $name) {
+            $error = self::textError('tag "' . mb_substr($name, 0, 20) . '..."', $name, 255);
+
+            if ($error !== null) {
+                return $error;
+            }
         }
 
         return null;
@@ -502,27 +527,24 @@ class Controller
     /**
      * Whether a string is an acceptable bookmark URL.
      *
-     * Accepts only `http`/`https`, requires a host, and rejects embedded
-     * whitespace/control characters and userinfo (`user:pass@`, a phishing
-     * vector). Host shape is left permissive on purpose (IPs, `localhost` and
-     * intranet hosts are valid targets for a self-hosted instance).
+     * Accepts only `http`/`https`, and rejects spaces, control and most invisible characters, invalid UTF-8, invalid
+     * ports and userinfo (`user:pass@`, a phishing vector). Any host without forbidden characters is fine: an IP,
+     * `localhost`, an intranet name or one with accents.
      *
      * @param string $url The URL to check.
      * @return bool
      */
     private static function isValidLink(string $url): bool
     {
-        if (preg_match('/[\s\x00-\x1f\x7f]/', $url) || filter_var($url, FILTER_VALIDATE_URL) === false) {
+        // Some languages and emojis need U+200C and U+200D. Invalid UTF-8 gives false.
+        if (preg_match('/(?![\x{200c}\x{200d}])[\p{Cc}\p{Cf}\p{Z}]/u', $url) !== 0) {
             return false;
         }
 
-        $parts = parse_url($url);
+        $host = '(\[[0-9a-f:.]+\]|[^][%<>\\\\^|:@/?#]+)';
 
-        return is_array($parts)
-            && in_array(strtolower($parts['scheme'] ?? ''), ['http', 'https'], true)
-            && ($parts['host'] ?? '') !== ''
-            && !isset($parts['user'])
-            && !isset($parts['pass']);
+        // parse_url() refuses a port over 65535.
+        return preg_match('~\Ahttps?://' . $host . '(:[0-9]*)?([/?#]|\z)~i', $url) === 1 && parse_url($url) !== false;
     }
 
     /**
@@ -536,12 +558,14 @@ class Controller
     {
         $bookmark->title = trim(Input::post('title'));
         $bookmark->hlink = trim(Input::post('link'));
-        $bookmark->text = trim(Input::post('description'));
+        // Browsers send a line break as CRLF.
+        $bookmark->text = str_replace("\r\n", "\n", trim(Input::post('description')));
         $bookmark->visibility = isset($_POST['visibility']) ? Visibility::Public : Visibility::Private;
 
         $errors = self::validate($bookmark);
 
-        $tagError = self::tagError(Bookmark::parseTags(Input::post('tags')));
+        $tagError = self::tagError(Input::post('tags'));
+
         if ($tagError !== null) {
             $errors['tags'] = $tagError;
         }

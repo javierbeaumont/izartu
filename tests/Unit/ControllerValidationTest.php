@@ -36,6 +36,17 @@ final class ControllerValidationTest extends TestCase
         $this->assertArrayHasKey('title', Controller::validate($bookmark));
     }
 
+    /**
+     * Regression: the bookmark was listed with nothing to read or click.
+     */
+    public function testATitleWithNothingVisibleIsRejected(): void
+    {
+        $bookmark = $this->bookmark();
+        $bookmark->title = "\u{a0}\u{200b}";
+
+        $this->assertArrayHasKey('title', Controller::validate($bookmark));
+    }
+
     public function testLinkMustBeAValidUrl(): void
     {
         $bookmark = $this->bookmark();
@@ -68,6 +79,7 @@ final class ControllerValidationTest extends TestCase
         return [
             ['javascript:alert(1)'],
             ['javascript://comment%0aalert(1)'],
+            ['javascript:alert(1)//http://host.test/'],
             ['data:text/html,<script>alert(1)</script>'],
             ['file:///etc/passwd'],
             ['ftp://host/file'],
@@ -76,6 +88,22 @@ final class ControllerValidationTest extends TestCase
             ["http://host.test/\npath"],
             ['//host.test/no-scheme'],
             ['http://'],
+            ["https://host.test/a\u{a0}b"],
+            ["https://host.test/\xff"],
+            ['https://<b>/'],
+            ['https://host.test%00/'],
+            ['https://host\\.test/'],
+            ['https://host^.test/'],
+            ['https://host|.test/'],
+            ['http://[::1'],
+            ['http://[zz]/'],
+            ['https://a[b.test/'],
+            ['https://a]b.test/'],
+            ["https://host.test/a\u{200b}"],
+            ["https://host.test/\u{202e}a"],
+            ['https://host.test:80abc/'],
+            ['https://host.test:65536/'],
+            ['https://host.test:80@evil.test/'],
         ];
     }
 
@@ -99,6 +127,15 @@ final class ControllerValidationTest extends TestCase
             ['https://sub.example.org:8443/a/b'],
             ['http://localhost/dev'],
             ['http://192.168.1.10/router'],
+            ['http://[::1]:8080/'],
+            ['http://[::ffff:192.0.2.1]/'],
+            ['https://example.org#frag'],
+            ['HTTPS://host.test:?q=user@host.test'],
+            ["https://fa.wikipedia.org/wiki/\u{645}\u{6cc}\u{200c}\u{62e}"],
+            ["https://emojipedia.org/\u{1f468}\u{200d}\u{1f4bb}"],
+            ["https://es.wikipedia.org/wiki/Espa\u{f1}a?q=\u{f1}#\u{f1}"],
+            ["https://m\u{fc}nchen.de/"],
+            ['https://my_host.example.com/x'],
         ];
     }
 
@@ -114,9 +151,12 @@ final class ControllerValidationTest extends TestCase
     public function testTitleLengthIsCapped(): void
     {
         $bookmark = $this->bookmark();
-        $bookmark->title = str_repeat('a', 256);
+        $bookmark->title = str_repeat("\u{f1}", 256);
 
-        $this->assertArrayHasKey('title', Controller::validate($bookmark));
+        $this->assertSame(
+            'The title is too long by 1 (max 255 characters).',
+            Controller::validate($bookmark)['title'] ?? null,
+        );
     }
 
     public function testDescriptionLengthIsCapped(): void
@@ -124,7 +164,10 @@ final class ControllerValidationTest extends TestCase
         $bookmark = $this->bookmark();
         $bookmark->text = str_repeat('a', 1025);
 
-        $this->assertArrayHasKey('description', Controller::validate($bookmark));
+        $this->assertSame(
+            'The description is too long by 1 (max 1024 characters).',
+            Controller::validate($bookmark)['description'] ?? null,
+        );
     }
 
     public function testUrlLengthIsCapped(): void
@@ -132,25 +175,42 @@ final class ControllerValidationTest extends TestCase
         $bookmark = $this->bookmark();
         $bookmark->hlink = 'https://e.test/' . str_repeat('a', 2048);
 
-        $this->assertArrayHasKey('link', Controller::validate($bookmark));
+        $this->assertSame(
+            'The URL is too long by 15 (max 2048 characters).',
+            Controller::validate($bookmark)['link'] ?? null,
+        );
+    }
+
+    /**
+     * Regression: invalid bytes in the title or description gave a 500, and in a tag were saved as `?`.
+     */
+    public function testInvalidUtf8IsRejected(): void
+    {
+        $bookmark = $this->bookmark();
+        $bookmark->title = "bad\xfftitle";
+        $bookmark->text = "bad\xfftext";
+
+        $this->assertSame(['title', 'description'], array_keys(Controller::validate($bookmark)));
+        $this->assertNotNull(Controller::tagError("ok,bad\xfftag"));
     }
 
     public function testTagsAreFineWithinLimits(): void
     {
-        $this->assertNull(Controller::tagError(['php', 'sql', 'web dev']));
-        $this->assertNull(Controller::tagError([]));
+        $this->assertNull(Controller::tagError(implode(',', range(1, 25))));
+        $this->assertNull(Controller::tagError(''));
     }
 
     public function testTooManyTagsIsRejected(): void
     {
-        $names = array_map(static fn(int $i): string => 'tag' . $i, range(1, 26));
-
-        $this->assertNotNull(Controller::tagError($names));
+        $this->assertNotNull(Controller::tagError(implode(',', range(1, 26))));
     }
 
     public function testAnOverlongTagIsRejected(): void
     {
-        $this->assertNotNull(Controller::tagError(['ok', str_repeat('x', 256)]));
+        $this->assertSame(
+            'The tag "' . str_repeat("\u{f1}", 20) . '..." is too long by 1 (max 255 characters).',
+            Controller::tagError('ok,' . str_repeat("\u{f1}", 256)),
+        );
     }
 
     private function bookmark(): Bookmark

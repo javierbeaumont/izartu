@@ -322,8 +322,29 @@ final class ControllerTest extends TestCase
 
         [, $vars] = Controller::add();
 
-        $this->assertSame('Too many tags (max 25).', $vars['formErrors']['tags']);
+        $this->assertSame('Too many tags: remove 1 (max 25).', $vars['formErrors']['tags']);
         $this->assertArrayHasKey('csrf', $vars['formErrors']);
+    }
+
+    /**
+     * Regression: a line break counted as two characters, so a description within the limit was refused.
+     */
+    public function testALineBreakCountsAsOneCharacter(): void
+    {
+        $_SESSION['user'] = ['id' => 1, 'username' => 'goodname', 'role' => 'user'];
+        $_SESSION['csrf'] = 'token';
+        $_SERVER['REQUEST_METHOD'] = 'POST';
+        $_POST = [
+            'csrf' => 'stale',
+            'title' => 'x',
+            'link' => 'https://s.test',
+            'description' => str_repeat("a\r\n", 511) . 'bc',
+        ];
+
+        [, $vars] = Controller::add();
+
+        $this->assertSame(['csrf'], array_keys($vars['formErrors']));
+        $this->assertSame(str_repeat("a\n", 511) . 'bc', $vars['formBookmark']->text);
     }
 
     public function testAddRerendersInlineAndRejectsAForeignReturn(): void

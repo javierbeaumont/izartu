@@ -155,6 +155,33 @@ final class TemplateTest extends TestCase
     }
 
     /**
+     * Regression: with the title empty, the browser asked for it instead of deleting the bookmark.
+     */
+    public function testDeleteSkipsTheBrowsersFieldChecks(): void
+    {
+        $_SESSION['user'] = ['id' => 1, 'username' => 'owner', 'role' => 'user'];
+        $_GET = ['edit' => '1'];
+
+        $html = self::page('/user/owner');
+
+        $this->assertMatchesRegularExpression('#<button [^>]* formnovalidate\s+formaction="delete/1"#', $html);
+    }
+
+    /**
+     * Regression: the browser cut pasted text at a field's `maxlength` without warning.
+     */
+    public function testTheBookmarkFormLeavesTheLengthLimitsToTheServer(): void
+    {
+        $html = View::render('bookmarkform', [
+            'formAction' => 'add', 'formBookmark' => new Bookmark(), 'formTags' => '', 'formErrors' => [],
+            'route' => '', 'page' => 1,
+        ]);
+
+        $this->assertStringContainsString('name="description"', $html);
+        $this->assertStringNotContainsString('maxlength', $html);
+    }
+
+    /**
      * Regression: the form's `return` reached both links unescaped, so a quote in it could inject a script.
      */
     public function testTheListRouteIsEscapedInTheEditLinkAndThePager(): void
